@@ -756,7 +756,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
 
 
             var currentUrl = Request.Path;
-            var requestToken = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "";
 
 
             // =====================================================================
@@ -772,7 +771,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
 
@@ -805,7 +803,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 // hidden p01 actually posted to SP
@@ -840,7 +837,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 // hidden p01 actually posted to SP
@@ -1037,7 +1033,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "ticketClassID", Type = "hidden" },
 
                 new FieldConfig { Name = "p03", Label = "الاسم (عربي)", Type = "text", ColCss = "6", Required = true, MaxLength = 200, TextMode = "arabic" },
@@ -1052,7 +1047,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "ticketClassID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "ticketClassID" },
 
@@ -1069,7 +1063,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "ticketClassID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "ticketClassID" },
 
@@ -1201,7 +1194,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "priorityID", Type = "hidden" },
 
                 new FieldConfig { Name = "p03", Label = "الاسم (عربي)", Type = "text", ColCss = "4", Required = true, MaxLength = 200, TextMode = "arabic" },
@@ -1217,7 +1209,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "priorityID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "priorityID" },
 
@@ -1235,7 +1226,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "priorityID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "priorityID" },
 
@@ -1381,7 +1371,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "ticketStatusID", Type = "hidden" },
 
                 new FieldConfig { Name = "p03", Label = "الاسم (عربي)", Type = "text", ColCss = "6", Required = true, MaxLength = 200, TextMode = "arabic" },
@@ -1396,7 +1385,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "ticketStatusID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "ticketStatusID" },
 
@@ -1413,7 +1401,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "ticketStatusID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "ticketStatusID" },
 
@@ -1563,7 +1550,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "pauseReasonID", Type = "hidden" },
 
                 new FieldConfig { Name = "p03", Label = "الاسم (عربي)", Type = "text", ColCss = "6", Required = true, MaxLength = 200, TextMode = "arabic" },
@@ -1578,7 +1564,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "pauseReasonID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "pauseReasonID" },
 
@@ -1595,7 +1580,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "pauseReasonID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "pauseReasonID" },
 
@@ -1727,7 +1711,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "arbitrationReasonID", Type = "hidden" },
 
                 new FieldConfig { Name = "p03", Label = "الاسم (عربي)", Type = "text", ColCss = "6", Required = true, MaxLength = 200, TextMode = "arabic" },
@@ -1742,7 +1725,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "arbitrationReasonID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "arbitrationReasonID" },
 
@@ -1759,7 +1741,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "arbitrationReasonID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "arbitrationReasonID" },
 
@@ -1891,7 +1872,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "qualityReviewResultID", Type = "hidden" },
 
                 new FieldConfig { Name = "p03", Label = "الاسم (عربي)", Type = "text", ColCss = "6", Required = true, MaxLength = 200, TextMode = "arabic" },
@@ -1906,7 +1886,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "qualityReviewResultID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "qualityReviewResultID" },
 
@@ -1923,7 +1902,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "qualityReviewResultID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "qualityReviewResultID" },
 
@@ -2056,7 +2034,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "arbitrationCaseID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "arbitrationCaseID" },
 
@@ -2087,7 +2064,6 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
                 new FieldConfig { Name = "arbitrationCaseID", Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "arbitrationCaseID" },
 

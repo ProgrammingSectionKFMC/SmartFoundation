@@ -12,7 +12,9 @@ namespace SmartFoundation.Mvc.Controllers.Support
 {
     public partial class SupportController : Controller
     {
-        public async Task<IActionResult> SupportTicketDetails(long? ticketID)
+        public async Task<IActionResult> SupportTicketDetails(long? ticketID,
+            [FromQuery(Name = "Q1")] string? selectedTicketId = null,
+            [FromQuery(Name = "ticketID")] string? ticketIdFromQuery = null)
         {
             if (!InitPageContext(out IActionResult? redirectResult))
                 return redirectResult!;
@@ -23,11 +25,11 @@ namespace SmartFoundation.Mvc.Controllers.Support
             ControllerName = "Support";
             PageName = nameof(SupportTicketDetails);
 
-            string? selectedTicketId = Request.Query["Q1"].FirstOrDefault();
+
             if (string.IsNullOrWhiteSpace(selectedTicketId) && ticketID.HasValue && ticketID.Value > 0)
                 selectedTicketId = ticketID.Value.ToString();
             if (string.IsNullOrWhiteSpace(selectedTicketId))
-                selectedTicketId = Request.Query["ticketID"].FirstOrDefault();
+selectedTicketId = ticketIdFromQuery;
 
             selectedTicketId = string.IsNullOrWhiteSpace(selectedTicketId) ? null : selectedTicketId.Trim();
             bool ready = !string.IsNullOrWhiteSpace(selectedTicketId);
@@ -323,7 +325,6 @@ namespace SmartFoundation.Mvc.Controllers.Support
                     }
                 }
             };
-            addReplyFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             addReplyFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "STD_ADD_REPLY" });
             addReplyFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
             addReplyFields.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });
@@ -335,7 +336,6 @@ namespace SmartFoundation.Mvc.Controllers.Support
                 new FieldConfig { Name = "p01", Type = "hidden", Value = selectedTicketId },
                 new FieldConfig { Name = "p04", Label = "حالة التذكرة", Type = "select", ColCss = "6", Required = true, Placeholder = "", Options = ticketStatusOptions }
             };
-            changeStatusFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             changeStatusFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "STD_CHANGE_STATUS" });
             changeStatusFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
             changeStatusFields.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });
@@ -348,7 +348,6 @@ namespace SmartFoundation.Mvc.Controllers.Support
                 new FieldConfig { Name = "p05", Label = "الموظف المحول إليه", Type = "select", ColCss = "6", Required = true, Placeholder = "", Options = memberOptions },
                 new FieldConfig { Name = "p06", Label = "ملاحظة", Type = "textarea", ColCss = "12", Required = false }
             };
-            assignFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             assignFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "STD_ASSIGN" });
             assignFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
             assignFields.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });
@@ -364,7 +363,6 @@ namespace SmartFoundation.Mvc.Controllers.Support
                 new FieldConfig { Name = "p10", Label = "الموظف المكلف", Type = "select", ColCss = "6", Required = true, Placeholder = "", Options = memberOptions },
                 new FieldConfig { Name = "p11", Label = "تاريخ الاستحقاق", Type = "date", ColCss = "6", Required = false }
             };
-            addTaskFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             addTaskFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "STD_ADD_TASK" });
             addTaskFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
             addTaskFields.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });

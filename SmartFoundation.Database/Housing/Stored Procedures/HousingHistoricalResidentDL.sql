@@ -1,4 +1,4 @@
-/*
+﻿/*
   نفس نمط WaitingListDL / OtherWaitingListDL / HousingResidentDL.
   نوع الفئة مستنتج من Housing.WaitingClass.idara_FK ولا يُرسل من الواجهة.
   Masters_DataLoad يرجع جدول الصلاحيات أولا، ثم يرجع هذا الإجراء:
@@ -48,10 +48,21 @@ BEGIN
         , w.IdaraId
         , w.AssignPeriodID
         , (SELECT COUNT(*)
-             FROM Housing.MeterForBuilding m
-            WHERE m.buildingDetailsID_FK = w.buildingDetailsID
-              AND m.IdaraID_FK = w.IdaraId
-              AND m.meterForBuildingActive = 1) AS meterscount
+     FROM Housing.MeterForBuilding m
+     WHERE m.buildingDetailsID_FK = w.buildingDetailsID
+       AND m.IdaraID_FK = w.IdaraId
+       AND m.meterForBuildingActive = 1
+       AND (
+           m.meterForBuildingStartDate IS NULL
+           OR CAST(m.meterForBuildingStartDate AS DATE)
+              <= CAST(GETDATE() AS DATE)
+       )
+       AND (
+           m.meterForBuildingEndDate IS NULL
+           OR CAST(m.meterForBuildingEndDate AS DATE)
+              >= CAST(GETDATE() AS DATE)
+       )
+  ) AS meterscount
         , w.ActionTypeID
         , w.CustdyRecord
     FROM Housing.V_WaitingList w
@@ -65,33 +76,129 @@ BEGIN
       AND w.IdaraId = @idaraID
       AND c.waitingClassActive = 1
       AND (c.idara_FK IS NULL OR c.idara_FK = @idaraID)
-      AND
+            AND
       (
           w.LastActionTypeID IS NULL
-          OR w.LastActionTypeID IN (34, 35)
+          OR w.LastActionTypeID = w.ActionTypeID
           OR
           (
               w.LastActionTypeID IN (45, 46, 47, 2)
               AND EXISTS
+(
+    SELECT 1
+    FROM Housing.BuildingAction a45
+
+    LEFT JOIN Housing.BuildingAction a38
+        ON a38.buildingActionID = a45.buildingActionParentID
+       AND a38.buildingActionTypeID_FK = 38
+       AND a38.buildingActionActive = 1
+
+    LEFT JOIN Housing.BuildingAction a27
+        ON a27.buildingActionID = a38.buildingActionParentID
+       AND a27.buildingActionTypeID_FK = 27
+       AND a27.buildingActionActive = 1
+
+    -- آخر إجراء ظاهر في سجل الانتظار
+    INNER JOIN Housing.BuildingAction currentAction
+        ON currentAction.buildingActionID = w.LastActionID
+       AND currentAction.buildingActionTypeID_FK =
+           w.LastActionTypeID
+       AND currentAction.buildingActionActive = 1
+       AND currentAction.residentInfoID_FK =
+           w.residentInfoID
+       AND currentAction.buildingDetailsID_FK =
+           w.buildingDetailsID
+       AND currentAction.IdaraId_FK = @idaraID
+
+    -- تتبع الآباء حتى بداية المحاولة التاريخية
+    LEFT JOIN Housing.BuildingAction p1
+        ON p1.buildingActionID =
+           currentAction.buildingActionParentID
+       AND p1.buildingActionActive = 1
+
+    LEFT JOIN Housing.BuildingAction p2
+        ON p2.buildingActionID = p1.buildingActionParentID
+       AND p2.buildingActionActive = 1
+
+    LEFT JOIN Housing.BuildingAction p3
+        ON p3.buildingActionID = p2.buildingActionParentID
+       AND p3.buildingActionActive = 1
+
+    WHERE a45.buildingActionTypeID_FK = 45
+      AND a45.buildingActionActive = 1
+      AND a45.HistoricalOccupentDate IS NOT NULL
+
+      AND a45.residentInfoID_FK = w.residentInfoID
+      AND a45.buildingDetailsID_FK = w.buildingDetailsID
+      AND a45.IdaraId_FK = @idaraID
+
+      -- الرئيسية: 27 -> 38 -> 45
+      -- الجانبية: Root -> 45
+      AND
+      (
+          a45.buildingActionParentID = w.ActionID
+          OR a27.buildingActionParentID = w.ActionID
+      )
+
+      -- إثبات أن آخر إجراء ينتمي إلى 45 التاريخي نفسه
+      AND
+      (
+          -- آخر إجراء 45
+          (
+              w.LastActionTypeID = 45
+              AND currentAction.buildingActionID =
+                  a45.buildingActionID
+          )
+
+          OR
+
+          -- آخر إجراء 46
+          (
+              w.LastActionTypeID = 46
+              AND p1.buildingActionID =
+                  a45.buildingActionID
+          )
+
+          OR
+
+          -- آخر إجراء 47
+          (
+              w.LastActionTypeID = 47
+              AND
               (
-                  SELECT 1
-                  FROM Housing.BuildingAction a45
-                  LEFT JOIN Housing.BuildingAction a38
-                      ON a38.buildingActionID = a45.buildingActionParentID
-                     AND a38.buildingActionTypeID_FK = 38
-                  LEFT JOIN Housing.BuildingAction a27
-                      ON a27.buildingActionID = a38.buildingActionParentID
-                     AND a27.buildingActionTypeID_FK = 27
-                  WHERE a45.buildingActionTypeID_FK = 45
-                    AND a45.buildingActionActive = 1
-                    AND a45.HistoricalOccupentDate IS NOT NULL
-                    AND a45.residentInfoID_FK = w.residentInfoID
-                    AND a45.IdaraId_FK = @idaraID
-                    AND (
-                         a45.buildingActionParentID = w.ActionID
-                         OR a27.buildingActionParentID = w.ActionID
-                    )
+                  p1.buildingActionID =
+                      a45.buildingActionID
+
+                  OR
+                  (
+                      p1.buildingActionTypeID_FK = 46
+                      AND p2.buildingActionID =
+                          a45.buildingActionID
+                  )
               )
+          )
+
+          OR
+
+          -- التسكين النهائي 2
+          (
+              w.LastActionTypeID = 2
+              AND p1.buildingActionTypeID_FK = 47
+              AND
+              (
+                  p2.buildingActionID =
+                      a45.buildingActionID
+
+                  OR
+                  (
+                      p2.buildingActionTypeID_FK = 46
+                      AND p3.buildingActionID =
+                          a45.buildingActionID
+                  )
+              )
+          )
+      )
+)
           )
       )
     ORDER BY w.ActionDecisionDate, w.ActionDecisionNo, w.GeneralNo;

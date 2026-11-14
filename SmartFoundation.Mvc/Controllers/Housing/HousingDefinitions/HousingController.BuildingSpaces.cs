@@ -15,7 +15,9 @@ namespace SmartFoundation.Mvc.Controllers.Housing
 {
     public partial class HousingController : Controller
     {
-        public async Task<IActionResult> BuildingSpaces(int pdf = 0)
+        public async Task<IActionResult> BuildingSpaces(int pdf = 0,
+            [FromQuery(Name = "U")] string? UtilityTypeID_ = null,
+            [FromQuery(Name = "B")] string? BuildingDetailsID_ = null)
         {
 
             if (!InitPageContext(out IActionResult? redirectResult))
@@ -26,8 +28,8 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 return RedirectToAction("Index", "Login", new { logout = 4 });
             }
 
-            string? UtilityTypeID_ = Request.Query["U"].FirstOrDefault();
-            string? BuildingDetailsID_ = Request.Query["B"].FirstOrDefault();
+
+
 
             UtilityTypeID_ = string.IsNullOrWhiteSpace(UtilityTypeID_)
                 ? null
@@ -526,7 +528,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
 
 
             // ✅ Inject required hidden headers (مرة واحدة فقط)
-            addFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             addFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "INSERTBUILDINGSPACES" });
             addFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
 
@@ -545,7 +546,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectUrl",  Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "pageName_",           Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType",          Type = "hidden", Value = "UPDATEBUILDINGSPACES" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 new FieldConfig { Name = "p01", Type = "hidden" },
                 new FieldConfig { Name = "p20", Label = "رقم المبنى", Type = "text", ColCss = "3", Required = false,Readonly=true, MaxLength = 200 },
                 new FieldConfig { Name = "p02", Label = "اسم الفراغ", Type = "text", ColCss = "3", Required = true, MaxLength = 200 },
@@ -572,7 +572,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 new FieldConfig { Name = "p01", Type = "hidden" },
                 new FieldConfig { Name = "p20", Label = "رقم المبنى", Type = "text", ColCss = "6", Required = false,Readonly=true, MaxLength = 200 },
                 new FieldConfig { Name = "p02", Label = "اسم الفراغ", Type = "text", ColCss = "6", Required = true,Readonly=true, MaxLength = 200 },

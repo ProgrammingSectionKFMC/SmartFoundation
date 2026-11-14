@@ -13,7 +13,9 @@ namespace SmartFoundation.Mvc.Controllers.Housing
         // New, separate page; uses the same SmartRenderer + SmartTable + SmartForm architecture
         // as the user-supplied HousingController.HousingResident.cs (2026-11-10).
         // No pdf parameter, no print block, and no Print1 action.
-        public async Task<IActionResult> HousingHistoricalResident()
+        public async Task<IActionResult> HousingHistoricalResident(
+            [FromQuery(Name = "T")] string? listTypeQuery = null,
+            [FromQuery(Name = "U")] string? selectedClassQuery = null)
         {
             if (!InitPageContext(out var redirect))
                 return redirect!;
@@ -22,10 +24,10 @@ namespace SmartFoundation.Mvc.Controllers.Housing
             PageName = nameof(HousingHistoricalResident);
 
             // T controls only the UI. SQL derives main/side from Housing.WaitingClass.idara_FK.
-            string listType = (Request.Query["T"].FirstOrDefault() ?? "").Trim().ToUpperInvariant();
+string listType = (listTypeQuery ?? "").Trim().ToUpperInvariant();
             if (listType != "MAIN" && listType != "SIDE") listType = "";
 
-            string selectedClassRaw = (Request.Query["U"].FirstOrDefault() ?? "").Trim();
+string selectedClassRaw = (selectedClassQuery ?? "").Trim();
             if (!int.TryParse(selectedClassRaw, out int selectedClassId) || selectedClassId <= 0)
                 selectedClassRaw = "";
 
@@ -282,7 +284,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectUrl", Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "ActionID" },
                 new FieldConfig { Name = "p02", Type = "hidden", Readonly = true },
@@ -318,7 +319,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 // hidden p01 actually posted to SP
@@ -355,7 +355,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 // hidden p01 actually posted to SP
@@ -394,7 +393,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 // hidden p01 actually posted to SP

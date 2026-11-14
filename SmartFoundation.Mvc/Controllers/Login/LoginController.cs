@@ -139,7 +139,8 @@ namespace SmartFoundation.Mvc.Controllers.Login
         [HttpGet]
         [AllowAnonymous]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-        public IActionResult Index()
+        public IActionResult Index(
+            [FromQuery(Name = "logout")] string? logoutValue = null)
         {
             var lastUser = TempData["LoginLastUser"]?.ToString() ?? string.Empty;
             ViewBag.LastUser = lastUser;
@@ -147,10 +148,10 @@ namespace SmartFoundation.Mvc.Controllers.Login
             var messageType = TempData["LoginMessageType"]?.ToString() ?? string.Empty;
             var message = TempData["LoginMessage"]?.ToString() ?? string.Empty;
 
-            HttpContext.Session.Clear();
+            //HttpContext.Session.Clear();
             if (Request.Query.ContainsKey("logout"))
             {
-                var logoutValue = Request.Query["logout"].ToString();
+
 
                 if (logoutValue == "1")
                 {

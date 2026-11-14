@@ -253,7 +253,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 // hidden p01 actually posted to SP
@@ -290,7 +289,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 // hidden p01 actually posted to SP
@@ -308,9 +306,9 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "p10", Label = "نوع سجل الانتظار", Type = "hidden", ColCss = "3", Readonly = true },
                 new FieldConfig { Name = "p18", Label = "buildingDetailsID", Type = "hidden", ColCss = "3", Readonly = true },
 
-                new FieldConfig { Name = "p25", Label = "تاريخ التسكين", Type = "date", ColCss = "3", Required = true, Icon = "fa-regular fa-calendar-days" },
+                new FieldConfig { Name = "p25", Label = "تاريخ التسكين", Type = "hidden", ColCss = "3", Required = true, Icon = "fa-regular fa-calendar-days" },
                 new FieldConfig { Name = "p23", Label = "رقم الخطاب الصادر", Type = "text", ColCss = "6", Required = true, Icon = "fa-solid fa-file-signature" },
-                new FieldConfig { Name = "p24", Label = "تاريخ الخطاب الصادر", Type = "date", ColCss = "3", Required = true, Icon = "fa-regular fa-calendar-days" },
+                new FieldConfig { Name = "p24", Label = "تاريخ الخطاب الصادر", Type = "date", ColCss = "6", Required = true, Icon = "fa-regular fa-calendar-days" },
                 new FieldConfig { Name = "p42", Label = "ملاحظات التسكين", Type = "textarea", ColCss = "12",Required = true,HelpText="لايجب ان يتجاوز النص 4000 حرف*",MaxLength=3900, Icon = "fa-regular fa-note-sticky" },
 
                 new FieldConfig { Name = "p13", Label = "IdaraId", Type = "hidden", ColCss = "3", Readonly = true },
@@ -332,7 +330,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 // hidden p01 actually posted to SP
@@ -622,7 +619,7 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                         OpenModal = true,
 
                         ModalTitle = "الغاء تسكين مستفيد",
-                        ModalMessage = "في حال الغاء تسكين المستفيد سيخصم من الفرص المتاحة له حسب النظام وفي حال كان هذا التخصيص الثاني له سيتم الغاء احقيته في السكن ولايمكن التراجع عن ذلك",
+                        ModalMessage = "سيتم إلغاء إجراءات التسكين الاستثنائي قبل اعتماده نهائيًا، وإلغاء فواتير وقراءات التسكين المرتبطة به منطقيًا، ثم إعادة المستفيد إلى قائمة انتظاره الأصلية دون احتساب رفض أو استهلاك فرصة تخصيص.",
                         ModalMessageClass = "bg-red-50 text-red-700",
                         ModalMessageIcon = "fa-solid fa-triangle-exclamation",
 
@@ -675,7 +672,7 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                                 Field = "LastActionTypeID",
                                 Op = "notin",
                                 Value = "45,46,47",
-                                Message = "لايمكن الغاء التسكين بعد طلب قراءة العدادات او التسكين النهائي ولكن بإمكانك اخلاء الساكن عن طريق صفحة الاخلاء",
+                                Message = "لا يمكن إلغاء التسكين التاريخي بعد اعتماده نهائيًا أو إذا تغيرت حالته؛ استخدم إجراءات الإخلاء المعتمدة.",
                                 Priority = 3
                             },
                           }

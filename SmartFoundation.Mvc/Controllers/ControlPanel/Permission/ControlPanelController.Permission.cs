@@ -4,14 +4,24 @@ using SmartFoundation.UI.ViewModels.SmartPage;
 using SmartFoundation.UI.ViewModels.SmartTable;
 using System.Data;
 using System.Text.Json;
+using SmartFoundation.Mvc.Services.DataLoad;
+
 
 namespace SmartFoundation.Mvc.Controllers.ControlPanel
 {
     public partial class ControlPanelController : Controller
     {
-        public async Task<IActionResult> Permission()
+        public async Task<IActionResult> Permission(
+    [FromServices] RequestScopedDataLoadService requestDataLoad,
+    [FromQuery(Name = "S")] string? SearchID_ = null,
+    [FromQuery(Name = "U")] string? UserID_ = null,
+    [FromQuery(Name = "di")] string? distributorID_ = null,
+    [FromQuery(Name = "Ro")] string? RoleID_ = null,
+    [FromQuery(Name = "Ida")] string? Idara_ = null,
+    [FromQuery(Name = "Dep")] string? Dept_ = null,
+    [FromQuery(Name = "Sec")] string? Section_ = null,
+    [FromQuery(Name = "Div")] string? Divison_ = null)
         {
-
             if (!InitPageContext(out IActionResult? redirectResult))
                 return redirectResult!;
 
@@ -20,14 +30,6 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
                 return RedirectToAction("Index", "Login", new { logout = 4 });
             }
 
-            string? SearchID_ = Request.Query["S"].FirstOrDefault();
-            string? UserID_ = Request.Query["U"].FirstOrDefault();
-            string? distributorID_ = Request.Query["di"].FirstOrDefault();
-            string? RoleID_ = Request.Query["Ro"].FirstOrDefault();
-            string? Idara_ = Request.Query["Ida"].FirstOrDefault() ?? null;
-            string? Dept_ = Request.Query["Dep"].FirstOrDefault() ?? null;
-            string? Section_ = Request.Query["Sec"].FirstOrDefault() ?? null;
-            string? Divison_ = Request.Query["Div"].FirstOrDefault() ?? null;
             UserID_ = string.IsNullOrWhiteSpace(UserID_) ? null : UserID_.Trim();
             distributorID_ = string.IsNullOrWhiteSpace(distributorID_) ? null : distributorID_.Trim();
             Idara_ = string.IsNullOrWhiteSpace(Idara_) ? null : Idara_.Trim();
@@ -35,33 +37,75 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
             Section_ = string.IsNullOrWhiteSpace(Section_) ? null : Section_.Trim();
             Divison_ = string.IsNullOrWhiteSpace(Divison_) ? null : Divison_.Trim();
 
-            
             bool ready =
-            SearchID_ == "1" ? !string.IsNullOrWhiteSpace(UserID_) :
-            SearchID_ == "2" ? !string.IsNullOrWhiteSpace(distributorID_) :
-            SearchID_ == "3" ? !string.IsNullOrWhiteSpace(RoleID_) :
-            SearchID_ == "4" ? !string.IsNullOrWhiteSpace(Idara_) :
-            SearchID_ == "5" ? !string.IsNullOrWhiteSpace(Dept_) : false;
-
-
-
-            // Sessions 
+                SearchID_ == "1" ? !string.IsNullOrWhiteSpace(UserID_) :
+                SearchID_ == "2" ? !string.IsNullOrWhiteSpace(distributorID_) :
+                SearchID_ == "3" ? !string.IsNullOrWhiteSpace(RoleID_) :
+                SearchID_ == "4" ? !string.IsNullOrWhiteSpace(Idara_) :
+                SearchID_ == "5" ? !string.IsNullOrWhiteSpace(Dept_) : false;
 
             ControllerName = nameof(ControlPanel);
             PageName = nameof(Permission);
 
-            var spParameters = new object?[] { "Permission", IdaraId, usersId, HostName, SearchID_, UserID_, distributorID_, RoleID_, Idara_,Dept_,Section_,Divison_ };
+            //var spParameters = new object?[] { "Permission", IdaraId, usersId, HostName, SearchID_, UserID_, distributorID_, RoleID_, Idara_,Dept_,Section_,Divison_ };
 
             //var spParameters = new object?[] { "Permission", IdaraID, userID, HostName, SearchID_, UserID_, distributorID_, RoleID_, Idara_, Dept_, Section_, Divison_ };
 
-            DataSet ds;
+
+            var ddlParameters = new Dictionary<string, object?>(
+               StringComparer.OrdinalIgnoreCase)
+            {
+                ["pageName_"] = PageName ?? "Permission"
+            };
+
+
+
+            if (IdaraId != null)
+                ddlParameters["idaraID"] = Convert.ToInt32(IdaraId);
+
+            if (usersId != null)
+                ddlParameters["entrydata"] = Convert.ToInt32(usersId);
+
+            if (HostName != null)
+                ddlParameters["hostname"] = HostName;
+
+            // معاملات تحميل بيانات الصفحة.
+            // نضيف رقم الهوية فقط عند وجوده.
+            var pageParameters = new Dictionary<string, object?>(
+                ddlParameters,
+                StringComparer.OrdinalIgnoreCase);
+
+
+            if (SearchID_ != null)
+                pageParameters["parameter_01"] = SearchID_;
+            if (UserID_ != null)
+                pageParameters["parameter_02"] = UserID_;
+            if (distributorID_ != null)
+                pageParameters["parameter_03"] = distributorID_;
+            if (RoleID_ != null)
+                pageParameters["parameter_04"] = RoleID_;
+            if (Idara_ != null)
+                pageParameters["parameter_05"] = Idara_;
+            if (Dept_ != null)
+                pageParameters["parameter_06"] = Dept_;
+            if (Section_ != null)
+                pageParameters["parameter_07"] = Section_;
+            if (Divison_ != null)
+                pageParameters["parameter_08"] = Divison_;
+
+
+
+            //DataSet ds;
 
 
             var rowsList = new List<Dictionary<string, object?>>();
             var dynamicColumns = new List<TableColumn>();
 
 
-            ds = await _mastersServies.GetDataLoadDataSetAsync(spParameters);
+            // ds = await _mastersServies.GetDataLoadDataSetAsync(spParameters);
+
+            DataSet ds = await requestDataLoad.GetDataLoadDataSetAsync(pageParameters);
+
 
             SplitDataSet(ds);
 
@@ -96,8 +140,7 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
             {
 
                 // ---------------------- DDLValues ----------------------
-                JsonResult? result;
-                string json;
+
                 // ---------------------- permissin Type ----------------------
 
                 List<OptionItem> permissinTypeOptions = new()
@@ -111,95 +154,134 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
 
                 };
 
-                // ---------------------- Users ----------------------
-                result = await _CrudController.GetDDLValues(
-                    "FullName", "userID_", "2", nameof(Permission), usersId, IdaraId, HostName
-                ) as JsonResult;
 
-                json = JsonSerializer.Serialize(result!.Value);
+                // Load DDL data once using the request-scoped service.
+                // No NationalID: preserve the original GetDDLValues contract.
+                DataSet ddlDs = await requestDataLoad
+                    .GetDataLoadDataSetAsync(ddlParameters);
 
-                UsersOptions = JsonSerializer.Deserialize<List<OptionItem>>(json)!;
+                static List<OptionItem> ReadOptions(
+                    DataSet source,
+                    int tableIndex,
+                    string textColumn,
+                    string valueColumn)
+                {
+                    if (tableIndex < 0 ||
+                        tableIndex >= source.Tables.Count)
+                    {
+                        throw new InvalidOperationException(
+                            $"DDL table index {tableIndex} not found.");
+                    }
 
-                // ---------------------- Distributors ----------------------
-                result = await _CrudController.GetDDLValues(
-                    "distributorName_A", "distributorID", "3", nameof(Permission), usersId, IdaraId, HostName, null, null
-                ) as JsonResult;
+                    DataTable table = source.Tables[tableIndex];
 
-                json = JsonSerializer.Serialize(result!.Value);
+                    if (!table.Columns.Contains(textColumn) ||
+                        !table.Columns.Contains(valueColumn))
+                    {
+                        throw new InvalidOperationException(
+                            $"DDL columns mismatch at table {tableIndex}.");
+                    }
 
-                distributorOptions = JsonSerializer.Deserialize<List<OptionItem>>(json)!;
+                    var options = new List<OptionItem>();
 
-                // ---------------------- permissions ----------------------
-                result = await _CrudController.GetDDLValues(
-                    "permissionTypeName_A", "distributorPermissionTypeID", "4", nameof(Permission), usersId, IdaraId, HostName, null, null
-                ) as JsonResult;
+                    foreach (DataRow row in table.Rows)
+                    {
+                        string value = row[valueColumn]
+                            ?.ToString()?.Trim() ?? "";
 
-                json = JsonSerializer.Serialize(result!.Value);
+                        string text = row[textColumn]
+                            ?.ToString()?.Trim() ?? "";
 
-                permissionsOptions = JsonSerializer.Deserialize<List<OptionItem>>(json)!;
+                        if (!string.IsNullOrEmpty(value))
+                        {
+                            options.Add(new OptionItem
+                            {
+                                Value = value,
+                                Text = text
+                            });
+                        }
+                    }
 
-                // ---------------------- idara ----------------------
-                result = await _CrudController.GetDDLValues(
-                    "idaraLongName_A", "idaraID", "5", nameof(Permission), usersId, IdaraId, HostName, "idaraID", IdaraId
-                ) as JsonResult;
+                    if (options.Count == 0)
+                    {
+                        options.Add(new OptionItem
+                        {
+                            Value = "-1",
+                            Text = "لاتوجد خيارات"
+                        });
+                    }
 
-                json = JsonSerializer.Serialize(result!.Value);
+                    return options;
+                }
 
-                idarasOptions = JsonSerializer.Deserialize<List<OptionItem>>(json)!;
+                UsersOptions = ReadOptions(
+                    ddlDs,
+                    2,
+                    "FullName",
+                    "userID_");
 
-                // ---------------------- Depts ----------------------
-                result = await _CrudController.GetDDLValues(
-                    "deptName_A", "deptID", "6", nameof(Permission), usersId, IdaraId, HostName, "idaraID", IdaraId
-                ) as JsonResult;
+                distributorOptions = ReadOptions(
+                    ddlDs,
+                    3,
+                    "distributorName_A",
+                    "distributorID");
 
-                json = JsonSerializer.Serialize(result!.Value);
+                permissionsOptions = ReadOptions(
+                    ddlDs,
+                    4,
+                    "permissionTypeName_A",
+                    "distributorPermissionTypeID");
 
-                DeptOptions = JsonSerializer.Deserialize<List<OptionItem>>(json)!;
 
-                // ---------------------- Sections ----------------------
-                result = await _CrudController.GetDDLValues(
-                    "secName_A", "secID", "7", nameof(Permission), usersId, IdaraId, HostName, "deptID", Dept_
-                ) as JsonResult;
 
-                json = JsonSerializer.Serialize(result!.Value);
+                idarasOptions = ReadOptions(
+                    ddlDs,
+                    5,
+                    "idaraLongName_A",
+                    "idaraID");
 
-                secOptions = JsonSerializer.Deserialize<List<OptionItem>>(json)!;
 
-                // ---------------------- Divisons ----------------------
-                result = await _CrudController.GetDDLValues(
-                    "divName_A", "divID", "8", nameof(Permission), usersId, IdaraId, HostName, "secID", Section_
-                ) as JsonResult;
 
-                json = JsonSerializer.Serialize(result!.Value);
+                DeptOptions = ReadOptions(
+                    ddlDs,
+                    6,
+                    "deptName_A",
+                    "deptID");
 
-                divOptions = JsonSerializer.Deserialize<List<OptionItem>>(json)!;
 
-                // ---------------------- Role ----------------------
-                result = await _CrudController.GetDDLValues(
-                    "roleName_A", "roleID", "9", nameof(Permission), usersId, IdaraId, HostName
-                ) as JsonResult;
 
-                json = JsonSerializer.Serialize(result!.Value);
+                secOptions = ReadOptions(
+                    ddlDs,
+                    7,
+                    "secName_A",
+                    "secID");
 
-                RoleOptions = JsonSerializer.Deserialize<List<OptionItem>>(json)!;
 
-                // ---------------------- distributorToGivepermission ----------------------
-                result = await _CrudController.GetDDLValues(
-                    "distributorName_A", "distributorID", "10", nameof(Permission), usersId, IdaraId, HostName, null, null
-                ) as JsonResult;
 
-                json = JsonSerializer.Serialize(result!.Value);
+                divOptions = ReadOptions(
+                    ddlDs,
+                    8,
+                    "divName_A",
+                    "divID");
 
-                distributorToGivepermissionOptions = JsonSerializer.Deserialize<List<OptionItem>>(json)!;
+                RoleOptions = ReadOptions(
+                    ddlDs,
+                    9,
+                    "roleName_A",
+                    "roleID");
 
-                // ---------------------- Programs ----------------------
-                result = await _CrudController.GetDDLValues(
-                    "programName_A", "programID", "11", nameof(Permission), usersId, IdaraId, HostName
-                ) as JsonResult;
+                distributorToGivepermissionOptions = ReadOptions(
+                    ddlDs,
+                    10,
+                    "distributorName_A",
+                    "distributorID");
 
-                json = JsonSerializer.Serialize(result!.Value);
+                programOptions = ReadOptions(
+                    ddlDs,
+                    11,
+                    "programName_A",
+                    "programID");
 
-                programOptions = JsonSerializer.Deserialize<List<OptionItem>>(json)!;
 
                 // ----------------------END DDLValues ----------------------
 
@@ -269,8 +351,8 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
                                     IsHidden = !showDistributors,
                                     // ===== بيانات التنقّل (sfNav) =====
                                     NavUrl  = "/ControlPanel/Permission",
-                                    NavKey  = "di",        
-                                    NavKey2 = "S",        
+                                    NavKey  = "di",
+                                    NavKey2 = "S",
                                     NavVal2 = "2",
                                     OnChangeJs = "sfNav(this)"
                                 },
@@ -289,7 +371,7 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
                                     // ===== بيانات التنقّل (sfNav) =====
                                     NavUrl  = "/ControlPanel/Permission",
                                     NavKey  = "Ro",        // قيمة الحقل
-                                    NavKey2 = "S",         
+                                    NavKey2 = "S",
                                     NavVal2 = "3",
                                     OnChangeJs = "sfNav(this)"
                                 },
@@ -380,7 +462,7 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
                                         OnChangeJs = "sfNav(this)"
                                     },
                                 },
-                           };
+                };
 
                 if (ds != null && ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
                 {
@@ -398,7 +480,7 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
 
 
                     // نبحث عن صلاحيات محددة داخل الجدول
-                  
+
 
 
                     if (ds != null && ds.Tables.Count > 0)
@@ -473,7 +555,7 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
                                 Sortable = true
                                 //if u want to hide any column 
                                 ,
-                                Visible = !(isuserID  || isdistributorID_FK || isRoleID_FK || isIdaraID_FK || isDSDID_FK || isdeptID || issecID || isdivID) 
+                                Visible = !(isuserID || isdistributorID_FK || isRoleID_FK || isIdaraID_FK || isDSDID_FK || isdeptID || issecID || isdivID)
                                 ,
                                 Filter = (ismenuName_A)
                                     ? new TableColumnFilter
@@ -602,7 +684,7 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
 
                   new FieldConfig { Name = "p06",Value=UserID_, Type = "hidden" },
                   new FieldConfig { Name = "p07",Value=RoleID_, Type = "hidden" },
-                  
+
                   new FieldConfig { Name = "p08", Value = p08Value as string, Type = "hidden" },
                   new FieldConfig { Name = "p09",Value=Dept_, Type = "hidden" },
                   new FieldConfig { Name = "p10",Value=Section_, Type = "hidden" },
@@ -614,14 +696,13 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
 
 
             // Inject required hidden headers for the add (insert) form BEFORE building dsModel:
-            addFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             addFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "INSERTPERMISSION" }); // upper-case
             addFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
 
 
 
             // Optional: help the generic endpoint know where to go back
-            
+
             addFields.Insert(0, new FieldConfig { Name = "redirectUrl", Type = "hidden", Value = currentUrl });
             addFields.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });
             addFields.Insert(0, new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName });
@@ -665,12 +746,11 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
 
 
             // Inject required hidden headers for the add (insert) form BEFORE building dsModel:
-            addFields1.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             addFields1.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "INSERTFULLACCESS" }); // upper-case
             addFields1.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
 
 
-           
+
             // Optional: help the generic endpoint know where to go back
             addFields1.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });
             addFields1.Insert(0, new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName });
@@ -679,7 +759,7 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
 
 
 
-            
+
 
             var updateFields = new List<FieldConfig>
             {
@@ -689,7 +769,6 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
                 new FieldConfig { Name = "redirectUrl",  Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "pageName_",           Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType",          Type = "hidden", Value = "UPDATEPERMISSION" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 new FieldConfig { Name = rowIdField,            Type = "hidden" },
 
                 new FieldConfig { Name = "p01", Label = "المعرف",             Type = "hidden", Readonly = true, ColCss = "3" },
@@ -735,7 +814,6 @@ namespace SmartFoundation.Mvc.Controllers.ControlPanel
                 new FieldConfig { Name = "UserID_", Type = "hidden", Value = UserID_ },
 
 
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
 
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },

@@ -370,6 +370,20 @@ app.Use(async (context, next) =>
     await next();
 });
 
+
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments(
+        "/uploads/excel",
+        StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+
+    await next();
+});
+
 app.UseStaticFiles();
 app.UseRouting();
 app.UseSession();

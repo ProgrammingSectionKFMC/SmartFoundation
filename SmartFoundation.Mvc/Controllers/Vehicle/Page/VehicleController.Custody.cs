@@ -44,7 +44,6 @@ namespace SmartFoundation.Mvc.Controllers.Vehicle
             ControllerName = "Vehicle";
             PageName = "Custody";
 
-            var csrfToken = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "";
 
             // ── دوال مساعدة محلية ───────────────────────────────────
 
@@ -101,7 +100,6 @@ namespace SmartFoundation.Mvc.Controllers.Vehicle
                 new FieldConfig { Name = "hostname",                      Type = "hidden", Value = HostName },
                 new FieldConfig { Name = "redirectAction",                Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "redirectController",            Type = "hidden", Value = ControllerName },
-                new FieldConfig { Name = "__RequestVerificationToken",    Type = "hidden", Value = csrfToken },
             };
 
             // ── 2) تحميل البيانات المتوازي ───────────────────────────

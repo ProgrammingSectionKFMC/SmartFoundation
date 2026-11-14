@@ -319,7 +319,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
             };
 
             // hidden fields
-            addFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken",Type ="hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             addFields.Insert(0, new FieldConfig { Name = "ActionType",Type="hidden",Value= "INSERTRESIDENTS" });
             addFields.Insert(0, new FieldConfig { Name = "pageName_",Type ="hidden",Value=PageName });
             addFields.Insert(0, new FieldConfig { Name = "redirectAction",Type="hidden", Value=PageName });
@@ -332,7 +331,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectController",Type = "hidden", Value = ControllerName},
                 new FieldConfig { Name = "pageName_",Type="hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType",Type="hidden", Value = "UPDATERESIDENTS" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 new FieldConfig { Name = rowIdField,Type="hidden" },
 
 
@@ -372,7 +370,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectController",Type="hidden", Value = ControllerName },
                 new FieldConfig { Name = "pageName_",Type="hidden",Value=PageName },
                 new FieldConfig { Name = "ActionType",Type="hidden",Value="DELETERESIDENTS" },
-                new FieldConfig { Name = "__RequestVerificationToken",Type="hidden",Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 new FieldConfig { Name = rowIdField,Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "residentInfoID" },
                 new FieldConfig { Name = "p02", Label = "رقم الهوية",Type ="nationalid", ColCss = "6" , Readonly=true,Icon = "fa-solid fa-address-card"},

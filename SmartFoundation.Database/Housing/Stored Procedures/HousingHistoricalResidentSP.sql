@@ -1,4 +1,4 @@
-/* Historical page SP, cloned from the exact live HousingResidentSP pasted on 2026-11-10.
+﻿/* Historical page SP, cloned from the exact live HousingResidentSP pasted on 2026-11-10.
    Transaction is handled only by dbo.Masters_CRUD.
    Action types: HISTORICALRESIDENTSTART, HISTORICALRESIDENTCUSTODY,
    HISTORICALRESIDENTFINALIZE, HISTORICALRESIDENTCANCEL.
@@ -55,12 +55,24 @@ BEGIN
     set @ActionTypeID = (select w.ActionTypeID from Housing.V_WaitingList w where w.ActionID = @ActionID)
     
 
-    Declare @HasMeterService int
-    set @HasMeterService =(select count(*) 
-    from  Housing.MeterForBuilding m 
-    where m.buildingDetailsID_FK = @buildingDetailsID 
-    and m.meterForBuildingActive = 1 
-    and (m.meterForBuildingEndDate is null or cast(m.meterForBuildingEndDate as date) > cast(GETDATE() as date)))
+    DECLARE @HasMeterService INT;
+
+SELECT @HasMeterService = COUNT(*)
+FROM Housing.MeterForBuilding m
+WHERE m.buildingDetailsID_FK =
+      TRY_CONVERT(BIGINT, @buildingDetailsID)
+  AND m.IdaraID_FK = @IdaraID_INT
+  AND m.meterForBuildingActive = 1
+  AND (
+        m.meterForBuildingStartDate IS NULL
+        OR CAST(m.meterForBuildingStartDate AS DATE)
+           <= CAST(GETDATE() AS DATE)
+      )
+  AND (
+        m.meterForBuildingEndDate IS NULL
+        OR CAST(m.meterForBuildingEndDate AS DATE)
+           >= CAST(GETDATE() AS DATE)
+      );
 
     BEGIN TRY
         IF @@TRANCOUNT = 0
@@ -186,10 +198,20 @@ BEGIN
             WHERE b.buildingDetailsID = @HistGuardBuilding;
 
             SELECT @HasMeterService = COUNT(*)
-            FROM Housing.MeterForBuilding m
-            WHERE m.buildingDetailsID_FK = @HistGuardBuilding
-              AND m.meterForBuildingActive = 1
-              AND (m.meterForBuildingEndDate IS NULL OR CAST(m.meterForBuildingEndDate AS date) > CAST(GETDATE() AS date));
+FROM Housing.MeterForBuilding m
+WHERE m.buildingDetailsID_FK = @HistGuardBuilding
+  AND m.IdaraID_FK = @IdaraID_INT
+  AND m.meterForBuildingActive = 1
+  AND (
+        m.meterForBuildingStartDate IS NULL
+        OR CAST(m.meterForBuildingStartDate AS DATE)
+           <= CAST(GETDATE() AS DATE)
+      )
+  AND (
+        m.meterForBuildingEndDate IS NULL
+        OR CAST(m.meterForBuildingEndDate AS DATE)
+           >= CAST(GETDATE() AS DATE)
+      );
         END;
 
         --------------------------------------------------------------------
@@ -269,9 +291,8 @@ BEGIN
               AND w.residentInfoID = @HistResidentID
               AND w.IdaraId = @IdaraID_INT
               AND (c.idara_FK IS NULL OR c.idara_FK = @IdaraID_INT)
-              AND (
+                            AND (
                     w.LastActionTypeID IS NULL
-                    OR w.LastActionTypeID IN (34,35)
                     OR w.LastActionTypeID = w.ActionTypeID
                   );
 
@@ -1400,776 +1421,232 @@ EXEC [Housing].[BackfillResidentServiceBills]
 -- HISTORICALRESIDENTCANCEL
 -- إلغاء إجراءات التسكين قبل التسكين النهائي رقم 2
 ----------------------------------------------------------------
+/*
+  REPLACEMENT FRAGMENT ONLY — NOT AN INDEPENDENT SQL SCRIPT.
+  Housing.HousingHistoricalResidentSP:
+  Replace the entire ELSE IF @Action = N'HISTORICALRESIDENTCANCEL' branch
+  ending immediately before the '-- Unknown Action' ELSE.
+  Keep the surrounding procedure signature, TRY/CATCH and Masters_CRUD routing unchanged.
+  Requires the existing common guard declaring @HistGuard45 and @HistGuardLast.
+*/
 ELSE IF @Action = N'HISTORICALRESIDENTCANCEL'
 BEGIN
-    DECLARE
-          @CancelActionTypeID  INT
-        , @CurrentActionTypeID INT
-        , @AssignActionTypeID  INT
-        , @MeterReadActionID   BIGINT
-        , @CancelReason        NVARCHAR(1000);
+    DECLARE @CancelResident BIGINT = TRY_CONVERT(BIGINT, NULLIF(@residentInfoID,N''));
+    DECLARE @CancelBuilding BIGINT = TRY_CONVERT(BIGINT, NULLIF(@buildingDetailsID,N''));
+    DECLARE @CancelLast BIGINT = TRY_CONVERT(BIGINT, NULLIF(@LastActionID,N''));
+    DECLARE @CancelType INT = NULL;
+    DECLARE @CancelSide BIT = NULL;
+    DECLARE @CancelWaitingClass INT = NULL;
+    DECLARE @Cancel45 BIGINT = @HistGuard45;
+    DECLARE @Cancel46 BIGINT = NULL;
+    DECLARE @Cancel47 BIGINT = NULL;
+    DECLARE @Cancel38 BIGINT = NULL;
+    DECLARE @Cancel27 BIGINT = NULL;
+    DECLARE @Cancel47Parent BIGINT = NULL;
+    DECLARE @CancelLockResult INT;
+    DECLARE @CancelHouseLockName NVARCHAR(255) = CONCAT(N'Housing.Occupancy:', @IdaraID_INT, N':', @CancelBuilding);
+    DECLARE @CancelResidentLockName NVARCHAR(255) = CONCAT(N'Housing.ResidentOccupancy:', @CancelResident);
+    DECLARE @CancelExpected INT;
+    DECLARE @CancelActual INT;
+    DECLARE @CancelReason NVARCHAR(1000) = CONCAT(N'HISTORICALRESIDENTCANCEL; User=', @entryData,
+        N'; Date=', CONVERT(NVARCHAR(19),GETDATE(),120), N'; Reason=',@Notes);
 
-    SET @CancelReason =
-        CONCAT(
-              N'HISTORICALRESIDENTCANCEL; User=', @entryData
-            , N'; Date=', CONVERT(NVARCHAR(19), GETDATE(), 120)
-            , N'; Reason=', @Notes
-        );
-
-    ------------------------------------------------------------
-    -- التحققات الأساسية
-    ------------------------------------------------------------
-    IF @ActionID IS NULL
-    BEGIN
-        ;THROW 50001, N'رقم السجل مطلوب', 1;
-    END;
-
-    IF TRY_CONVERT(BIGINT, NULLIF(@residentInfoID, N'')) IS NULL
-    BEGIN
-        ;THROW 50001, N'رقم المستفيد غير صحيح', 1;
-    END;
-
-    IF TRY_CONVERT(BIGINT, NULLIF(@LastActionID, N'')) IS NULL
-    BEGIN
-        ;THROW 50001, N'رقم آخر حركة غير صحيح', 1;
-    END;
-
-    IF TRY_CONVERT(BIGINT, NULLIF(@buildingDetailsID, N'')) IS NULL
-    BEGIN
-        ;THROW 50001, N'رقم المنزل غير صحيح', 1;
-    END;
+    IF @ActionID IS NULL OR @CancelResident IS NULL OR @CancelBuilding IS NULL
+       OR @CancelLast IS NULL OR @Cancel45 IS NULL OR @IdaraID_INT IS NULL
+        THROW 50001, N'بيانات التسكين التاريخي غير مكتملة؛ حدّث الصفحة.', 1;
 
     IF NULLIF(LTRIM(RTRIM(@Notes)), N'') IS NULL
-    BEGIN
-        ;THROW 50001, N'يجب كتابة سبب إلغاء التسكين', 1;
-    END;
+        THROW 50001, N'يجب كتابة سبب إلغاء التسكين التاريخي.', 1;
 
-    ------------------------------------------------------------
-    -- التأكد من وجود سجل الانتظار وتطابق بياناته
-    ------------------------------------------------------------
-    IF NOT EXISTS
-    (
-        SELECT 1
-        FROM Housing.V_WaitingList w
-        WHERE w.ActionID = @ActionID
-          AND w.residentInfoID =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND w.buildingDetailsID =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND w.IdaraId = @IdaraID_INT
-    )
-    BEGIN
-        ;THROW 50001, N'السجل غير موجود', 1;
-    END;
+    -- Same lock order used by START and FINALIZE: building first, resident second.
+    EXEC @CancelLockResult = sys.sp_getapplock
+        @Resource = @CancelHouseLockName,
+        @LockMode=N'Exclusive', @LockOwner=N'Transaction', @LockTimeout=10000;
+    IF @CancelLockResult < 0
+        THROW 50001, N'المنزل قيد المعالجة؛ يرجى إعادة المحاولة.', 1;
 
-    ------------------------------------------------------------
-    -- قراءة آخر حالة الفعلية من قاعدة البيانات
-    ------------------------------------------------------------
-    SELECT
-        @CurrentActionTypeID = w.LastActionTypeID
+    EXEC @CancelLockResult = sys.sp_getapplock
+        @Resource = @CancelResidentLockName,
+        @LockMode=N'Exclusive', @LockOwner=N'Transaction', @LockTimeout=10000;
+    IF @CancelLockResult < 0
+        THROW 50001, N'المستفيد قيد المعالجة؛ يرجى إعادة المحاولة.', 1;
+
+    SELECT @CancelType=w.LastActionTypeID,
+           @CancelSide=CASE WHEN wc.idara_FK IS NULL THEN 0 ELSE 1 END,
+           @CancelWaitingClass=w.WaitingClassID
     FROM Housing.V_WaitingList w
-    WHERE w.ActionID = @ActionID
-      AND w.residentInfoID =
-          TRY_CONVERT(BIGINT, @residentInfoID)
-      AND w.buildingDetailsID =
-          TRY_CONVERT(BIGINT, @buildingDetailsID)
-      AND w.IdaraId = @IdaraID_INT
-      AND w.LastActionID =
-          TRY_CONVERT(BIGINT, @LastActionID);
+    INNER JOIN Housing.WaitingClass wc ON wc.waitingClassID=w.WaitingClassID
+    WHERE w.ActionID=@ActionID AND w.residentInfoID=@CancelResident
+      AND w.IdaraId=@IdaraID_INT AND w.buildingDetailsID=@CancelBuilding
+      AND w.LastActionID=@CancelLast AND w.LastActionTypeID IN (45,46,47)
+      AND wc.waitingClassActive=1
+      AND (wc.idara_FK IS NULL OR wc.idara_FK=@IdaraID_INT);
 
-    IF @CurrentActionTypeID IS NULL
+    IF @CancelType IS NULL
+        THROW 50001, N'حالة التسكين تغيرت أو أصبح نهائيًا؛ لا يمكن الإلغاء.', 1;
+
+    IF EXISTS (SELECT 1 FROM Housing.V_Occupant v
+               WHERE v.residentInfoID=@CancelResident OR v.buildingDetailsID=@CancelBuilding)
+        THROW 50001, N'لا يمكن إلغاء التسكين بعد بدء إشغال فعلي.', 1;
+
+    IF NOT EXISTS
+    (
+      SELECT 1 FROM Housing.BuildingAction b45 WITH (UPDLOCK,HOLDLOCK)
+      WHERE b45.buildingActionID=@Cancel45 AND b45.buildingActionTypeID_FK=45
+        AND b45.HistoricalOccupentDate IS NOT NULL AND b45.buildingActionActive=1
+        AND b45.residentInfoID_FK=@CancelResident
+        AND b45.buildingDetailsID_FK=@CancelBuilding AND b45.IdaraId_FK=@IdaraID_INT
+    ) THROW 50001, N'بداية التسكين التاريخي غير صالحة.', 1;
+
+    IF @CancelSide=0
     BEGIN
-        ;THROW 50001,
-            N'تغيرت حالة المستفيد، يرجى تحديث الصفحة والمحاولة مرة أخرى',
-            1;
-    END;
+      SELECT @Cancel38=b38.buildingActionID, @Cancel27=b27.buildingActionID
+      FROM Housing.BuildingAction b45
+      JOIN Housing.BuildingAction b38
+           ON b38.buildingActionID=b45.buildingActionParentID
+          AND b38.buildingActionTypeID_FK=38 AND b38.buildingActionActive=1
+      JOIN Housing.BuildingAction b27
+           ON b27.buildingActionID=b38.buildingActionParentID
+          AND b27.buildingActionTypeID_FK=27 AND b27.buildingActionActive=1
+      WHERE b45.buildingActionID=@Cancel45
+        AND b27.buildingActionParentID=@ActionID
+        AND b38.residentInfoID_FK=@CancelResident
+        AND b27.residentInfoID_FK=@CancelResident
+        AND b38.buildingDetailsID_FK=@CancelBuilding
+        AND b38.IdaraId_FK=@IdaraID_INT AND b27.IdaraId_FK=@IdaraID_INT;
 
-    ------------------------------------------------------------
-    -- يسمح بالإلغاء فقط قبل التسكين النهائي:
-    -- 45 = موافقة المستفيد على المنزل
-    -- 46 = بانتظار قراءة عدادات التسكين
-    -- 47 = تم اعتماد قراءات التسكين
-    ------------------------------------------------------------
-    IF @CurrentActionTypeID NOT IN (45, 46, 47)
-    BEGIN
-        ;THROW 50001,
-            N'لا يمكن إلغاء التسكين؛ تم تسكين المستفيد نهائياً أو تغيرت حالته',
-            1;
-    END;
-
-
-    ------------------------------------------------------------
--- إلغاء التسكين الجانبي وإعادة المستفيد لقائمة الانتظار
-------------------------------------------------------------
-DECLARE @IsSideCancellation BIT = 0;
-DECLARE @SideOriginalWaitingClassID INT = NULL;
-
-SELECT @SideOriginalWaitingClassID = w.WaitingClassID,
-       @IsSideCancellation =
-    CASE
-        WHEN wc.idara_FK IS NOT NULL THEN 1 ELSE 0
+      IF @Cancel38 IS NULL OR @Cancel27 IS NULL
+        THROW 50001, N'لا يمكن تحديد سلسلة 27 و38 التاريخية بدقة.', 1;
     END
-FROM Housing.V_WaitingList w
-INNER JOIN Housing.WaitingClass wc ON wc.waitingClassID = w.WaitingClassID
-WHERE w.ActionID = @ActionID
-  AND w.residentInfoID = TRY_CONVERT(BIGINT, @residentInfoID)
-  AND w.buildingDetailsID = TRY_CONVERT(BIGINT, @buildingDetailsID)
-  AND w.IdaraId = @IdaraID_INT
-  AND w.LastActionID = TRY_CONVERT(BIGINT, @LastActionID)
-  AND w.LastActionTypeID = @CurrentActionTypeID;
-
-IF @IsSideCancellation = 1
-BEGIN
-    DECLARE @SideHouseLockResult INT;
-    DECLARE @SideResidentLockResult INT;
-    Declare @OccupancyText Nvarchar(2000);
-    set @OccupancyText = CONCAT(
-            N'Housing.Occupancy:', @IdaraID_INT,
-            N':', TRY_CONVERT(BIGINT, @buildingDetailsID))
-    EXEC @SideHouseLockResult = sys.sp_getapplock
-        @Resource = @OccupancyText
-        ,
-        @LockMode = N'Exclusive',
-        @LockOwner = N'Transaction',
-        @LockTimeout = 10000;
-
-    IF @SideHouseLockResult < 0
-        THROW 50001,
-            N'تجري معالجة أخرى للمنزل؛ يرجى إعادة المحاولة.', 1;
-            Declare @ResourceText nvarchar(2000)
-            set @ResourceText = CONCAT(
-            N'Housing.ResidentOccupancy:',
-            TRY_CONVERT(BIGINT, @residentInfoID)
-        )
-    EXEC @SideResidentLockResult = sys.sp_getapplock
-        @Resource = @ResourceText,
-        @LockMode = N'Exclusive',
-        @LockOwner = N'Transaction',
-        @LockTimeout = 10000;
-
-    IF @SideResidentLockResult < 0
-        THROW 50001,
-            N'تجري معالجة أخرى للمستفيد؛ يرجى إعادة المحاولة.', 1;
-
-    -- إعادة التحقق بعد الحصول على الأقفال
-    IF NOT EXISTS
-    (
-        SELECT 1
-        FROM Housing.V_WaitingList w
-        WHERE w.ActionID = @ActionID
-          AND w.residentInfoID = TRY_CONVERT(BIGINT, @residentInfoID)
-          AND w.buildingDetailsID = TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND w.IdaraId = @IdaraID_INT
-          AND w.LastActionID = TRY_CONVERT(BIGINT, @LastActionID)
-          AND w.LastActionTypeID = @CurrentActionTypeID
-    )
-        THROW 50001,
-            N'تغيرت حالة طلب التسكين؛ حدّث الصفحة.', 1;
-
-    IF EXISTS
-    (
-        SELECT 1
-        FROM Housing.V_Occupant o
-        WHERE o.residentInfoID = TRY_CONVERT(BIGINT, @residentInfoID)
-    )
-        THROW 50001,
-            N'لا يمكن الإلغاء بعد التسكين النهائي.', 1;
-
-    DECLARE @Side45 BIGINT = NULL;
-    DECLARE @Side46 BIGINT = NULL;
-    DECLARE @Side47 BIGINT = NULL;
-
-    ;WITH SideChain AS
-    (
-        SELECT
-            b.buildingActionID,
-            b.buildingActionParentID,
-            b.buildingActionTypeID_FK,
-            0 AS ChainLevel
-        FROM Housing.BuildingAction b
-        WHERE b.buildingActionID =
-              TRY_CONVERT(BIGINT, @LastActionID)
-          AND b.residentInfoID_FK =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND b.buildingDetailsID_FK =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND b.IdaraId_FK = @IdaraID_INT
-          AND b.buildingActionActive = 1
-
-        UNION ALL
-
-        SELECT
-            p.buildingActionID,
-            p.buildingActionParentID,
-            p.buildingActionTypeID_FK,
-            child.ChainLevel + 1
-        FROM Housing.BuildingAction p
-        INNER JOIN SideChain child
-            ON child.buildingActionParentID = p.buildingActionID
-        WHERE child.ChainLevel < 3
-          AND p.buildingActionTypeID_FK IN (45, 46, 47)
-          AND p.residentInfoID_FK =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND p.buildingDetailsID_FK =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND p.IdaraId_FK = @IdaraID_INT
-          AND p.buildingActionActive = 1
-    )
-    SELECT
-        @Side45 = MAX(
-            CASE WHEN buildingActionTypeID_FK = 45
-                       AND buildingActionParentID = @ActionID
-                 THEN buildingActionID END
-        ),
-        @Side46 = MAX(
-            CASE WHEN buildingActionTypeID_FK = 46
-                 THEN buildingActionID END
-        ),
-        @Side47 = MAX(
-            CASE WHEN buildingActionTypeID_FK = 47
-                 THEN buildingActionID END
-        )
-    FROM SideChain
-    OPTION (MAXRECURSION 4);
-
-    IF @Side45 IS NULL
-       OR (@CurrentActionTypeID = 46 AND @Side46 IS NULL)
-       OR (@CurrentActionTypeID = 47 AND @Side47 IS NULL)
-        THROW 50001,
-            N'تعذر التحقق من سلسلة التسكين الجانبية.', 1;
-
-    --------------------------------------------------------
-    -- حماية فواتير وقراءات التسكين
-    --------------------------------------------------------
-    IF @Side46 IS NOT NULL
-    BEGIN
-        UPDATE b
-        SET b.BillActive = 0,
-            b.CanceledBy = @CancelReason
-        FROM Housing.Bills b
-        INNER JOIN Housing.MeterRead mr
-            ON mr.meterReadID = b.meterReadID
-        WHERE mr.buildingActionID_FK = @Side46
-          AND mr.residentInfoID_FK =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND mr.buildingDetailsID =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND mr.IdaraID_FK = @IdaraID_INT
-          AND mr.meterReadTypeID_FK = 1
-          AND b.BillTypeID_FK = 1
-          AND b.BillActive = 1;
-
-        UPDATE mr
-        SET mr.meterReadActive = 0,
-            mr.CanceledBy = @CancelReason
-        FROM Housing.MeterRead mr
-        WHERE mr.buildingActionID_FK = @Side46
-          AND mr.residentInfoID_FK =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND mr.buildingDetailsID =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND mr.IdaraID_FK = @IdaraID_INT
-          AND mr.meterReadTypeID_FK = 1
-          AND mr.meterReadActive = 1;
-    END;
-
-    --------------------------------------------------------
-    -- إلغاء السلسلة منطقيًا، مع حفظ سجلاتها
-    --------------------------------------------------------
-    UPDATE ba
-    SET ba.buildingActionActive = 0
-    FROM Housing.BuildingAction ba
-    WHERE ba.buildingActionID IN (@Side45, @Side46, @Side47)
-      AND ba.residentInfoID_FK =
-          TRY_CONVERT(BIGINT, @residentInfoID)
-      AND ba.buildingDetailsID_FK =
-          TRY_CONVERT(BIGINT, @buildingDetailsID)
-      AND ba.IdaraId_FK = @IdaraID_INT
-      AND ba.buildingActionActive = 1;
-
-    IF @@ROWCOUNT <>
-       (1
-        + CASE WHEN @Side46 IS NULL THEN 0 ELSE 1 END
-        + CASE WHEN @Side47 IS NULL THEN 0 ELSE 1 END)
-        THROW 50001,
-            N'تعذر إلغاء سلسلة التسكين كاملة.', 1;
-
-    -- Verify that the original waiting-list registration is visible again.
-    -- 34/35 belong to inter-department transfer requests, not WAITING.
-    IF NOT EXISTS
-    (
-        SELECT 1
-        FROM Housing.V_WaitingList w
-        WHERE w.ActionID = @ActionID
-          AND w.residentInfoID = TRY_CONVERT(BIGINT, @residentInfoID)
-          AND w.IdaraId = @IdaraID_INT
-          AND (
-               w.WaitingClassID = @SideOriginalWaitingClassID
-               OR (w.WaitingClassID IS NULL AND @SideOriginalWaitingClassID IS NULL)
-          )
-          AND (
-               w.LastActionTypeID IS NULL
-               OR w.LastActionTypeID = w.ActionTypeID
-          )
-          AND (
-               w.LastActionID IS NULL
-               OR w.LastActionID = w.ActionID
-          )
-    )
-        THROW 50001,
-            N'تعذر تأكيد العودة إلى سجل الانتظار الجانبي الأصلي؛ تمت إعادة العملية دون تغيير.',
-            1;
-
-    INSERT INTO dbo.AuditLog
-    (
-        TableName, ActionType, RecordID, PerformedBy, Notes
-    )
-    VALUES
-    (
-        N'[Housing].[BuildingAction]',
-        N'HISTORICALRESIDENTCANCEL',
-        @Side45,
-        @entryData,
-        CONCAT(
-            N'SIDE_WAITING_RETURN; Root=', @ActionID,
-            N'; Action45=', @Side45,
-            N'; Action46=', COALESCE(CONVERT(NVARCHAR(30), @Side46), N'NULL'),
-            N'; Action47=', COALESCE(CONVERT(NVARCHAR(30), @Side47), N'NULL'),
-            N'; Reason=', @Notes
-        )
-    );
-
-    SELECT 1 AS IsSuccessful,
-           N'تم إلغاء إجراءات التسكين وإعادة المستفيد إلى قائمة الانتظار الجانبية'
-           AS Message_;
-    RETURN;
-END;
-
-
-    ------------------------------------------------------------
-    -- قفل آخر حركة وإعادة التحقق وقت التنفيذ
-    ------------------------------------------------------------
-    IF NOT EXISTS
-    (
-        SELECT 1
-        FROM Housing.BuildingAction ba WITH (UPDLOCK, HOLDLOCK)
-        WHERE ba.buildingActionID =
-              TRY_CONVERT(BIGINT, @LastActionID)
-          AND ba.buildingActionTypeID_FK IN (45, 46, 47)
-          AND ba.residentInfoID_FK =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND ba.buildingDetailsID_FK =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND ba.IdaraId_FK = @IdaraID_INT
-          AND ba.buildingActionActive = 1
-    )
-    BEGIN
-        ;THROW 50001,
-            N'لا يمكن إلغاء التسكين؛ حالة المستفيد تغيرت',
-            1;
-    END;
-
-    ------------------------------------------------------------
-    -- لا يسمح بالإلغاء إذا أصبح المستفيد ساكناً فعلياً
-    ------------------------------------------------------------
-    IF EXISTS
-    (
-        SELECT 1
-        FROM Housing.V_Occupant o
-        WHERE o.residentInfoID =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-    )
-    BEGIN
-        ;THROW 50001,
-            N'لا يمكن إلغاء التسكين؛ تم تسكين المستفيد بشكل نهائي',
-            1;
-    END;
-
-    ------------------------------------------------------------
-    -- تتبع سلسلة الحركات:
-    --
-    -- التخصيص الأول:
-    -- 38 -> 45 -> 46 -> 47
-    --
-    -- التخصيص الثاني:
-    -- 40 -> 45 -> 46 -> 47
-    ------------------------------------------------------------
-    ;WITH ActionChain AS
-    (
-        SELECT
-              ba.buildingActionID
-            , ba.buildingActionTypeID_FK
-            , ba.buildingActionParentID
-            , 0 AS ChainLevel
-        FROM Housing.BuildingAction ba
-        WHERE ba.buildingActionID =
-              TRY_CONVERT(BIGINT, @LastActionID)
-          AND ba.residentInfoID_FK =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND ba.buildingDetailsID_FK =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND ba.IdaraId_FK = @IdaraID_INT
-          AND ba.buildingActionActive = 1
-
-        UNION ALL
-
-        SELECT
-              parentBa.buildingActionID
-            , parentBa.buildingActionTypeID_FK
-            , parentBa.buildingActionParentID
-            , child.ChainLevel + 1
-        FROM Housing.BuildingAction parentBa
-        INNER JOIN ActionChain child
-            ON parentBa.buildingActionID =
-               child.buildingActionParentID
-        WHERE child.ChainLevel < 10
-          AND parentBa.residentInfoID_FK =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND parentBa.buildingDetailsID_FK =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND parentBa.IdaraId_FK = @IdaraID_INT
-          AND parentBa.buildingActionActive = 1
-    )
-    SELECT
-          @AssignActionTypeID =
-              MAX(
-                  CASE
-                      WHEN buildingActionTypeID_FK IN (38, 40)
-                      THEN buildingActionTypeID_FK
-                  END
-              )
-        , @MeterReadActionID =
-              MAX(
-                  CASE
-                      WHEN buildingActionTypeID_FK = 46
-                      THEN buildingActionID
-                  END
-              )
-    FROM ActionChain
-    OPTION (MAXRECURSION 10);
-
-    ------------------------------------------------------------
-    -- تحديد نتيجة الإلغاء
-    --
-    -- 38 = التخصيص الأول  -> 39 رفض التخصيص الأول
-    -- 40 = التخصيص الثاني -> 42 إلغاء أهلية السكن
-    ------------------------------------------------------------
-    SET @CancelActionTypeID =
-        CASE @AssignActionTypeID
-            WHEN 38 THEN 39
-            WHEN 40 THEN 42
-            ELSE 0
-        END;
-
-    IF ISNULL(@CancelActionTypeID, 0) = 0
-    BEGIN
-        ;THROW 50001,
-            N'تعذر تحديد ما إذا كان التخصيص الأول أو الثاني',
-            1;
-    END;
-
-    ------------------------------------------------------------
-    -- إذا كانت الحالة 46 أو 47:
-    -- إلغاء قراءات وفواتير التسكين المرتبطة بالعملية
-    ------------------------------------------------------------
-    ------------------------------------------------------------
--- الحالة 46 يجب أن تكون مرتبطة بحركة طلب قراءة
-------------------------------------------------------------
-IF @CurrentActionTypeID = 46
-   AND @MeterReadActionID IS NULL
-BEGIN
-    THROW 50001,
-        N'تعذر تحديد حركة طلب قراءة عدادات التسكين',
-        1;
-END;
-
-------------------------------------------------------------
--- السماح بالحالة 45 -> 47 مباشرة عند عدم وجود عدادات
--- مع التحقق من الأب الفعلي للحركة 47
-------------------------------------------------------------
-IF @CurrentActionTypeID = 47
-   AND @MeterReadActionID IS NULL
-BEGIN
-    IF NOT EXISTS
-    (
-        SELECT 1
-        FROM Housing.BuildingAction currentAction
-        INNER JOIN Housing.BuildingAction parentAction
-            ON parentAction.buildingActionID =
-               currentAction.buildingActionParentID
-        WHERE currentAction.buildingActionID =
-              TRY_CONVERT(BIGINT, @LastActionID)
-          AND currentAction.buildingActionTypeID_FK = 47
-          AND parentAction.buildingActionTypeID_FK = 45
-          AND currentAction.buildingActionActive = 1
-          AND parentAction.buildingActionActive = 1
-          AND currentAction.residentInfoID_FK =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND parentAction.residentInfoID_FK =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND currentAction.buildingDetailsID_FK =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND parentAction.buildingDetailsID_FK =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND currentAction.IdaraId_FK = @IdaraID_INT
-          AND parentAction.IdaraId_FK = @IdaraID_INT
-    )
-    BEGIN
-        THROW 50001,
-            N'تعذر التحقق من مسار التسكين المباشر دون عدادات',
-            1;
-    END;
-END;
-
-------------------------------------------------------------
--- معالجة الفواتير والقراءات فقط عندما توجد حركة 46
-------------------------------------------------------------
-IF @CurrentActionTypeID IN (46, 47)
-   AND @MeterReadActionID IS NOT NULL
-BEGIN
-
-        --------------------------------------------------------
-        -- تعطيل فواتير التسكين المرتبطة بالقراءات فقط
-        --
-        -- BillTypeID_FK = 1:
-        -- فاتورة قراءة تسكين
-        --------------------------------------------------------
-        UPDATE b
-        SET
-              b.BillActive = 0
-            , b.CanceledBy = @CancelReason
-        FROM Housing.Bills b
-        INNER JOIN Housing.MeterRead mr
-            ON mr.meterReadID = b.meterReadID
-        WHERE mr.buildingActionID_FK =
-              @MeterReadActionID
-          AND mr.residentInfoID_FK =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND mr.buildingDetailsID =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND mr.IdaraID_FK = @IdaraID_INT
-          AND mr.meterReadTypeID_FK = 1
-          AND b.BillTypeID_FK = 1
-          AND b.BillActive = 1;
-
-        --------------------------------------------------------
-        -- تعطيل قراءات التسكين
-        --
-        -- لا نشترط وجود قراءة، فقد يكون الطلب لا يزال
-        -- بانتظار قيام القارئ بتسجيل القراءة
-        --------------------------------------------------------
-        UPDATE mr
-        SET
-              mr.meterReadActive = 0
-            , mr.CanceledBy = @CancelReason
-        FROM Housing.MeterRead mr
-        WHERE mr.buildingActionID_FK =
-              @MeterReadActionID
-          AND mr.residentInfoID_FK =
-              TRY_CONVERT(BIGINT, @residentInfoID)
-          AND mr.buildingDetailsID =
-              TRY_CONVERT(BIGINT, @buildingDetailsID)
-          AND mr.IdaraID_FK = @IdaraID_INT
-          AND mr.meterReadTypeID_FK = 1
-          AND mr.meterReadActive = 1;
-    END;
-
-    ------------------------------------------------------------
-    -- تسجيل حركة إلغاء التسكين
-    ------------------------------------------------------------
-    INSERT INTO Housing.BuildingAction
-    (
-          buildingActionTypeID_FK
-        , residentInfoID_FK
-        , generalNo_FK
-        , buildingActionDecisionNo
-        , buildingActionDecisionDate
-        , buildingDetailsID_FK
-        , buildingDetailsNo
-        , buildingActionActive
-        , buildingActionNote
-        , buildingActionParentID
-        , AssignPeriodID_FK
-        , InAssignPeriod
-        , IdaraId_FK
-        , entryData
-        , hostName
-    )
-    VALUES
-    (
-          @CancelActionTypeID
-        , @residentInfoID
-        , @GeneralNo
-        , @buildingActionDecisionNo
-        , @buildingActionDecisionDate
-        , @buildingDetailsID
-        , @buildingDetailsNo
-        , 1
-        , @Notes
-        , @LastActionID
-        , @AssignPeriodID
-        , 0
-        , @IdaraID_INT
-        , @entryData
-        , @hostName
-    );
-
-    IF @@ROWCOUNT = 0
-    BEGIN
-        ;THROW 50002,
-            N'حصل خطأ في إلغاء التسكين',
-            1;
-    END;
-
-    SET @NewID = SCOPE_IDENTITY();
-
-    IF @NewID IS NULL OR @NewID <= 0
-    BEGIN
-        ;THROW 50002,
-            N'حصل خطأ في إلغاء التسكين - Identity',
-            1;
-    END;
-
-    ------------------------------------------------------------
-    -- إعداد بيانات سجل التدقيق
-    ------------------------------------------------------------
-    SET @Note =
-          N'{'
-        + N'"buildingActionID":"'
-        + ISNULL(CONVERT(NVARCHAR(MAX), @NewID), N'')
-        + N'"'
-
-        + N',"buildingActionTypeID_FK":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @CancelActionTypeID),
-              N''
-          )
-        + N'"'
-
-        + N',"PreviousActionTypeID":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @CurrentActionTypeID),
-              N''
-          )
-        + N'"'
-
-        + N',"AllocationActionTypeID":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @AssignActionTypeID),
-              N''
-          )
-        + N'"'
-
-        + N',"MeterReadActionID":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @MeterReadActionID),
-              N''
-          )
-        + N'"'
-
-        + N',"residentInfoID_FK":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @residentInfoID),
-              N''
-          )
-        + N'"'
-
-        + N',"generalNo_FK":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @GeneralNo),
-              N''
-          )
-        + N'"'
-
-        + N',"buildingDetailsID_FK":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @buildingDetailsID),
-              N''
-          )
-        + N'"'
-
-        + N',"buildingDetailsNo":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @buildingDetailsNo),
-              N''
-          )
-        + N'"'
-
-        + N',"buildingActionParentID":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @LastActionID),
-              N''
-          )
-        + N'"'
-
-        + N',"AssignPeriodID_FK":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @AssignPeriodID),
-              N''
-          )
-        + N'"'
-
-        + N',"Notes":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @Notes),
-              N''
-          )
-        + N'"'
-
-        + N',"entryData":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @entryData),
-              N''
-          )
-        + N'"'
-
-        + N',"hostName":"'
-        + ISNULL(
-              CONVERT(NVARCHAR(MAX), @hostName),
-              N''
-          )
-        + N'"}';
-
-    ------------------------------------------------------------
-    -- تسجيل العملية في AuditLog
-    ------------------------------------------------------------
-    INSERT INTO dbo.AuditLog
-    (
-          TableName
-        , ActionType
-        , RecordID
-        , PerformedBy
-        , Notes
-    )
-    VALUES
-    (
-          N'[Housing].[BuildingAction]'
-        , N'HISTORICALRESIDENTCANCEL'
-        , @NewID
-        , @entryData
-        , @Note
-    );
-
-    ------------------------------------------------------------
-    -- النتيجة حسب رقم فرصة التخصيص
-    ------------------------------------------------------------
-    IF @CancelActionTypeID = 39
-    BEGIN
-        SELECT
-              1 AS IsSuccessful
-            , N'تم إلغاء التسكين واحتسابه رفضاً للتخصيص للمرة الأولى'
-              AS Message_;
-    END;
     ELSE
     BEGIN
-        SELECT
-              1 AS IsSuccessful
-            , N'تم إلغاء التسكين وإلغاء أحقية المستفيد في السكن نهائياً'
-              AS Message_;
+      IF NOT EXISTS (SELECT 1 FROM Housing.BuildingAction b45
+                     WHERE b45.buildingActionID=@Cancel45
+                       AND b45.buildingActionParentID=@ActionID)
+        THROW 50001, N'بداية التسكين الجانبي غير مرتبطة بسجل الانتظار.', 1;
     END;
 
+    -- Verify exact 45 > 46 > 47, or 45 > 47 (without meters).
+    IF @CancelType=45 AND @CancelLast<>@Cancel45
+        THROW 50001, N'تغيرت سلسلة الإجراءات التاريخية.', 1;
+
+    IF @CancelType=46
+    BEGIN
+      SELECT @Cancel46=b46.buildingActionID
+      FROM Housing.BuildingAction b46
+      WHERE b46.buildingActionID=@CancelLast
+        AND b46.buildingActionParentID=@Cancel45
+        AND b46.buildingActionTypeID_FK=46 AND b46.buildingActionActive=1
+        AND b46.residentInfoID_FK=@CancelResident
+        AND b46.buildingDetailsID_FK=@CancelBuilding AND b46.IdaraId_FK=@IdaraID_INT;
+      IF @Cancel46 IS NULL
+          THROW 50001, N'لا يمكن تحديد إجراء قراءة العدادات 46.', 1;
+    END;
+
+    IF @CancelType=47
+    BEGIN
+      SELECT @Cancel47=b47.buildingActionID,
+             @Cancel47Parent=b47.buildingActionParentID
+      FROM Housing.BuildingAction b47
+      WHERE b47.buildingActionID=@CancelLast
+        AND b47.buildingActionTypeID_FK=47 AND b47.buildingActionActive=1
+        AND b47.residentInfoID_FK=@CancelResident
+        AND b47.buildingDetailsID_FK=@CancelBuilding AND b47.IdaraId_FK=@IdaraID_INT;
+
+      IF @Cancel47 IS NULL
+        THROW 50001, N'إجراء القراءة 47 غير صحيح.', 1;
+
+      IF @Cancel47Parent<>@Cancel45
+      BEGIN
+        SELECT @Cancel46=b46.buildingActionID
+        FROM Housing.BuildingAction b46
+        WHERE b46.buildingActionID=@Cancel47Parent
+          AND b46.buildingActionParentID=@Cancel45
+          AND b46.buildingActionTypeID_FK=46 AND b46.buildingActionActive=1
+          AND b46.residentInfoID_FK=@CancelResident
+          AND b46.buildingDetailsID_FK=@CancelBuilding AND b46.IdaraId_FK=@IdaraID_INT;
+        IF @Cancel46 IS NULL
+          THROW 50001, N'سلسلة إجراءات القراءة غير متطابقة.', 1;
+      END;
+    END;
+
+    DECLARE @HistoricalCancelIDs TABLE (ActionID BIGINT NOT NULL PRIMARY KEY);
+    INSERT @HistoricalCancelIDs(ActionID) VALUES (@Cancel45);
+    IF @Cancel46 IS NOT NULL INSERT @HistoricalCancelIDs VALUES (@Cancel46);
+    IF @Cancel47 IS NOT NULL INSERT @HistoricalCancelIDs VALUES (@Cancel47);
+    IF @Cancel38 IS NOT NULL INSERT @HistoricalCancelIDs VALUES (@Cancel38);
+    IF @Cancel27 IS NOT NULL INSERT @HistoricalCancelIDs VALUES (@Cancel27);
+
+    -- Do not disable any history outside this specific attempt.
+    IF EXISTS
+    (
+      SELECT 1 FROM Housing.BuildingAction child
+      JOIN @HistoricalCancelIDs parent ON child.buildingActionParentID=parent.ActionID
+      WHERE child.buildingActionActive=1
+        AND NOT EXISTS (SELECT 1 FROM @HistoricalCancelIDs ids WHERE ids.ActionID=child.buildingActionID)
+    ) THROW 50001, N'يوجد إجراء تابع آخر؛ لا يمكن إلغاء سلسلة غير مكتملة.', 1;
+
+    -- Only meter-reading invoices generated by this occupancy attempt.
+    IF @Cancel46 IS NOT NULL
+    BEGIN
+      UPDATE b
+         SET b.BillActive=0, b.CanceledBy=@CancelReason, b.CanceledDate=GETDATE()
+      FROM Housing.Bills b
+      JOIN Housing.MeterRead mr ON mr.meterReadID=b.meterReadID
+      WHERE mr.buildingActionID_FK=@Cancel46
+        AND mr.residentInfoID_FK=@CancelResident
+        AND mr.buildingDetailsID=@CancelBuilding
+        AND mr.IdaraID_FK=@IdaraID_INT
+        AND mr.meterReadTypeID_FK=1
+        AND b.BillTypeID_FK=1 AND b.BillActive=1;
+
+      UPDATE mr
+         SET mr.meterReadActive=0, mr.CanceledBy=@CancelReason
+      FROM Housing.MeterRead mr
+      WHERE mr.buildingActionID_FK=@Cancel46
+        AND mr.residentInfoID_FK=@CancelResident
+        AND mr.buildingDetailsID=@CancelBuilding
+        AND mr.IdaraID_FK=@IdaraID_INT
+        AND mr.meterReadTypeID_FK=1 AND mr.meterReadActive=1;
+    END;
+
+    SELECT @CancelExpected=COUNT(*) FROM @HistoricalCancelIDs;
+    UPDATE ba
+       SET ba.buildingActionActive=0
+    FROM Housing.BuildingAction ba
+    JOIN @HistoricalCancelIDs ids ON ids.ActionID=ba.buildingActionID
+    WHERE ba.residentInfoID_FK=@CancelResident AND ba.IdaraId_FK=@IdaraID_INT
+      AND ba.buildingActionActive=1;
+    SET @CancelActual=@@ROWCOUNT;
+    IF @CancelActual<>@CancelExpected
+       THROW 50001, N'تعذر إلغاء سلسلة الإجراءات كاملة؛ تمت إعادة العملية.', 1;
+
+    -- The original waiting registration must be restored (not 39 or 42).
+    IF NOT EXISTS
+    (
+      SELECT 1 FROM Housing.V_WaitingList w
+      WHERE w.ActionID=@ActionID AND w.residentInfoID=@CancelResident
+        AND w.IdaraId=@IdaraID_INT
+        AND w.WaitingClassID=@CancelWaitingClass
+        AND (w.LastActionTypeID IS NULL OR w.LastActionTypeID=w.ActionTypeID)
+    ) THROW 50001, N'لم تعد حالة المستفيد إلى سجل الانتظار الأصلي؛ تمت إعادة العملية.', 1;
+
+    INSERT INTO dbo.AuditLog(TableName,ActionType,RecordID,PerformedBy,Notes)
+    VALUES(N'[Housing].[BuildingAction]',N'HISTORICALRESIDENTCANCEL',@Cancel45,
+        @entryData, CONCAT(N'RESTORE_WAITING; Root=',@ActionID,
+                          N'; Class=',@CancelWaitingClass,
+                          N'; Main=',CASE WHEN @CancelSide=0 THEN N'1' ELSE N'0' END,
+                          N'; 27=',COALESCE(CONVERT(NVARCHAR(30),@Cancel27),N'NULL'),
+                          N'; 38=',COALESCE(CONVERT(NVARCHAR(30),@Cancel38),N'NULL'),
+                          N'; 45=',@Cancel45,
+                          N'; 46=',COALESCE(CONVERT(NVARCHAR(30),@Cancel46),N'NULL'),
+                          N'; 47=',COALESCE(CONVERT(NVARCHAR(30),@Cancel47),N'NULL'),
+                          N'; Reason=',@Notes));
+
+    SELECT 1 AS IsSuccessful,
+           N'تم إلغاء التسكين التاريخي وإعادة المستفيد إلى قائمة انتظاره دون احتساب رفض تخصيص.' AS Message_;
     RETURN;
-END;
+END
 
         
        

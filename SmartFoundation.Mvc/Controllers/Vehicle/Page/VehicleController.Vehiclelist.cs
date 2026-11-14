@@ -445,7 +445,6 @@ namespace SmartFoundation.Mvc.Controllers.Vehicle
                 new FieldConfig { Name = "entrydata", Type = "hidden", Value = usersId },
                 new FieldConfig { Name = "hostname", Type = "hidden", Value = HostName },
                 new FieldConfig { Name = "redirectUrl", Type = "hidden", Value = currentUrl },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "" },
 
                 new FieldConfig { Name = "p01", Label = "رقم الهيكل", Type = "text", ColCss = "4", Required = true },
                 BuildTypesRootField("p02", "المالك", ownerOptions),
@@ -476,7 +475,6 @@ namespace SmartFoundation.Mvc.Controllers.Vehicle
                 new FieldConfig { Name = "entrydata", Type = "hidden", Value = usersId },
                 new FieldConfig { Name = "hostname", Type = "hidden", Value = HostName },
                 new FieldConfig { Name = "redirectUrl", Type = "hidden", Value = currentUrl },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "" },
 
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "chassisNumber" },
                 BuildTypesRootField("p02", "المالك", ownerOptions),
@@ -507,7 +505,6 @@ namespace SmartFoundation.Mvc.Controllers.Vehicle
                 new FieldConfig { Name = "entrydata", Type = "hidden", Value = usersId },
                 new FieldConfig { Name = "hostname", Type = "hidden", Value = HostName },
                 new FieldConfig { Name = "redirectUrl", Type = "hidden", Value = currentUrl },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "" },
 
                 new FieldConfig { Name = "p01", Type = "hidden", Value = "0" },
                 new FieldConfig
@@ -538,7 +535,6 @@ namespace SmartFoundation.Mvc.Controllers.Vehicle
                 new FieldConfig { Name = "entrydata", Type = "hidden", Value = usersId },
                 new FieldConfig { Name = "hostname", Type = "hidden", Value = HostName },
                 new FieldConfig { Name = "redirectUrl", Type = "hidden", Value = currentUrl },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "" },
 
                 new FieldConfig { Name = "p01", Type = "hidden" },
                 new FieldConfig
@@ -569,7 +565,6 @@ namespace SmartFoundation.Mvc.Controllers.Vehicle
                 new FieldConfig { Name = "entrydata", Type = "hidden", Value = usersId },
                 new FieldConfig { Name = "hostname", Type = "hidden", Value = HostName },
                 new FieldConfig { Name = "redirectUrl", Type = "hidden", Value = currentUrl },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "" },
 
                 new FieldConfig
                 {
@@ -606,7 +601,6 @@ namespace SmartFoundation.Mvc.Controllers.Vehicle
                 new FieldConfig { Name = "entrydata", Type = "hidden", Value = usersId },
                 new FieldConfig { Name = "hostname", Type = "hidden", Value = HostName },
                 new FieldConfig { Name = "redirectUrl", Type = "hidden", Value = currentUrl },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "" },
 
                 new FieldConfig { Name = "p01", Type = "hidden" },
                 new FieldConfig

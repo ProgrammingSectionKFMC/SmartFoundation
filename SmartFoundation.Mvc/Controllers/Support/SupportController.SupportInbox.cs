@@ -179,7 +179,6 @@ namespace SmartFoundation.Mvc.Controllers.Support
                 new FieldConfig { Name = "p03", Label = "الموظف المحول إليه", Type = "select", ColCss = "6", Required = true, Placeholder = "", Options = memberOptions },
                 new FieldConfig { Name = "p04", Label = "ملاحظة", Type = "textarea", ColCss = "12", Required = false }
             };
-            assignFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             assignFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "SIN_ASSIGN" });
             assignFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
             assignFields.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });
@@ -190,7 +189,6 @@ namespace SmartFoundation.Mvc.Controllers.Support
                 new FieldConfig { Name = "p01", Type = "hidden" },
                 new FieldConfig { Name = "p02", Label = "حالة التذكرة", Type = "select", ColCss = "6", Required = true, Placeholder = "", Options = statusOptions }
             };
-            changeStatusFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             changeStatusFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "SIN_CHANGE_STATUS" });
             changeStatusFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
             changeStatusFields.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });
@@ -202,7 +200,6 @@ namespace SmartFoundation.Mvc.Controllers.Support
                 new FieldConfig { Name = "p04", Label = "ملاحظة", Type = "textarea", ColCss = "12", Required = false },
                 new FieldConfig { Name = "p05", Label = "أرقام التذاكر (CSV)", Type = "textarea", ColCss = "12", Required = true, Placeholder = "مثال: 101,102,103" }
             };
-            bulkAssignFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             bulkAssignFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "SIN_BULK_ASSIGN" });
             bulkAssignFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
             bulkAssignFields.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });

@@ -17,7 +17,7 @@ namespace SmartFoundation.Mvc.Controllers.Housing
 {
     public partial class HousingController : Controller
     {
-        public async Task<IActionResult> BuildingDetails([FromServices] RequestScopedDataLoadService requestDataLoad, int pdf = 0)
+        public async Task<IActionResult> BuildingDetails([FromServices] RequestScopedDataLoadService requestDataLoad, [FromQuery(Name = "U")] string? UtilityTypeID_ = null, int pdf = 0)
         {
 
             if (!InitPageContext(out IActionResult? redirectResult))
@@ -28,7 +28,7 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 return RedirectToAction("Index", "Login", new { logout = 4 });
             }
 
-            string? UtilityTypeID_ = Request.Query["U"].FirstOrDefault();
+
 
             UtilityTypeID_ = string.IsNullOrWhiteSpace(UtilityTypeID_) ? null : UtilityTypeID_.Trim();
 
@@ -424,7 +424,11 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                                 ,
                                 Visible = !( isbuildingTypeID_FK || isbuildingUtilityTypeID_FK || ismilitaryLocationID_FK
                                 || isbuildingClassID_FK || isbuildingDetailsStartDate || isbuildingDetailsEndDate || isbuildingDetailsActive
-                                || isbuildingRentStartDate || isbuildingRentEndDate || isIdaraId_FK || isbuildingDetailsTel_1 || isbuildingDetailsTel_2 || isbuildingRentTypeID|| isElectrcityServices || isWaterServices || isGasServices|| hideElectricityColumn || hideWaterColumn || hideGasColumn || isbuildingRentTypeName_A || hideRent || hideBuildingStatus || hideElectricityForBuildingNoRent || hideWaterForBuildingNoRent || hideGasForBuildingNoRent),
+                                || isbuildingRentStartDate || isbuildingRentEndDate || isIdaraId_FK || isbuildingDetailsTel_1 
+                                || isbuildingDetailsTel_2 || isbuildingRentTypeID|| isElectrcityServices || isWaterServices || 
+                                isGasServices|| hideElectricityColumn || hideWaterColumn || hideGasColumn || isbuildingRentTypeName_A 
+                                || hideRent || hideBuildingStatus || hideElectricityForBuildingNoRent || hideWaterForBuildingNoRent 
+                                || hideGasForBuildingNoRent || isbuildingActionTypeBuildingAlias),
 
                                 Filter = (isbuildingDetailsRooms || isbuildingLevelsCount || isbuildingDetailsArea || isbuildingTypeName_A || ismilitaryLocationName_A || isbuildingClassName_A || isbuildingRentTypeName_A || isbuildingRentAmount)
                                     ? new TableColumnFilter
@@ -554,7 +558,7 @@ namespace SmartFoundation.Mvc.Controllers.Housing
     new FieldConfig { Name = "p02", Label = "اسم المبنى", Type = "text",   ColCss = "3", Required = true},
     new FieldConfig { Name = "p03", Label = "عدد الغرف", Type = "number", ColCss = "3", Required = true },
     new FieldConfig { Name = "p04", Label = "عدد الطوابق", Type = "number", ColCss = "3", Required = true },
-    new FieldConfig { Name = "p05", Label = "مساحة المبنى", Type = "number", ColCss = "3", Required = true },
+    new FieldConfig { Name = "p05", Label = "مساحة المبنى", Type = "text",TextMode="money_sar", ColCss = "3", Required = true },
     new FieldConfig { Name = "p06", Label = "احداثيات المبنى", Type = "text", ColCss = "3", Required = true },
     new FieldConfig { Name = "p16", Label = "نوع المبنى", Type = "select", ColCss = "3", Required = true, Options = BuildingTypeOptions, Select2=true  },
     new FieldConfig { Name = "p07", Label = "فئة المبنى", Type = "select", ColCss = "6", Required = true, Options = BuildingClassOptions, Select2=true  },
@@ -577,7 +581,7 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 if (idxAfterP10 < 0) idxAfterP10 = addFields.Count - 1;
 
                 addFields.Insert(idxAfterP10 + 1, new FieldConfig { Name = "p11", Label = "نوع الايجار", Type = "select", ColCss = "3", Required = true, Options = BuildingRentTypeOptions });
-                addFields.Insert(idxAfterP10 + 2, new FieldConfig { Name = "p12", Label = "مبلغ الايجار", Type = "text", ColCss = "3", Required = true });
+                addFields.Insert(idxAfterP10 + 2, new FieldConfig { Name = "p12", Label = "مبلغ الايجار", Type = "text", TextMode = "money_sar", ColCss = "3", Required = true });
             }
 
 
@@ -635,7 +639,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
 
 
             // ✅ Inject required hidden headers (مرة واحدة فقط)
-            addFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             addFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "INSERTBUILDINGDETAILS" });
             addFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
 
@@ -654,14 +657,13 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectUrl",  Type = "hidden", Value = currentUrl },
                 new FieldConfig { Name = "pageName_",           Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType",          Type = "hidden", Value = "UPDATEBUILDINGDETAILS" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 new FieldConfig { Name = rowIdField,            Type = "hidden" },
 
                 new FieldConfig { Name = "p01", Label = "المعرف",   Type = "hidden", Readonly = true, ColCss = "3" },
                 new FieldConfig { Name = "p02", Label = "اسم المبنى", Type = "text",   ColCss = "3", Required = true ,Value =buildingUtilityIsRent.ToString()},
                 new FieldConfig { Name = "p03", Label = "عدد الغرف", Type = "number", ColCss = "3", Required = true },
                 new FieldConfig { Name = "p04", Label = "عدد الطوابق", Type = "number", ColCss = "3", Required = true },
-                new FieldConfig { Name = "p05", Label = "مساحة المبنى", Type = "number", ColCss = "3", Required = true },
+                new FieldConfig { Name = "p05", Label = "مساحة المبنى", Type = "text",TextMode="money_sar", ColCss = "3", Required = true },
                 new FieldConfig { Name = "p06", Label = "احداثيات المبنى", Type = "text", ColCss = "3", Required = true },
                 new FieldConfig { Name = "p07", Label = "نوع المبنى", Type = "select", ColCss = "3", Required = true,   Options =         BuildingTypeOptions },
                 new FieldConfig { Name = "p08", Label = "نوع المرفق", Type = "hidden", ColCss = "3", Required = true,   Value= UtilityTypeID_ },
@@ -696,7 +698,8 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 {
                     Name = "p14",
                     Label = "مبلغ الايجار",
-                    Type = "number",
+                    Type = "text",
+                    TextMode = "money_sar",
                     ColCss = "3",
                     Required = true
                 });
@@ -769,7 +772,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "UtilityTypeID_", Type = "hidden", Value = UtilityTypeID_ },
 
 
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
 
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },

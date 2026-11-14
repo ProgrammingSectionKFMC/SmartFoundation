@@ -15,7 +15,7 @@ namespace SmartFoundation.Mvc.Controllers.Housing
 {
     public partial class HousingController : Controller
     {
-        public async Task<IActionResult> AssignStatus([FromServices] RequestScopedDataLoadService requestDataLoad, int pdf = 0, int? rowId = null)
+        public async Task<IActionResult> AssignStatus([FromServices] RequestScopedDataLoadService requestDataLoad, [FromQuery(Name = "U")] string? AssignPeriodOptionsID_ = null, int pdf = 0, int? rowId = null)
         {
 
             if (!InitPageContext(out IActionResult? redirectResult))
@@ -26,7 +26,8 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 return RedirectToAction("Index", "Login", new { logout = 4 });
             }
 
-            string? AssignPeriodOptionsID_ = Request.Query["U"].FirstOrDefault()?.Trim();
+            // string? AssignPeriodOptionsID_ = Request.Query["U"].FirstOrDefault()?.Trim();
+            AssignPeriodOptionsID_ = AssignPeriodOptionsID_?.Trim();
             bool ready = !string.IsNullOrWhiteSpace(AssignPeriodOptionsID_);
 
 
@@ -429,7 +430,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
 
 
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
 
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
@@ -469,7 +469,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
 
 
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
 
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },

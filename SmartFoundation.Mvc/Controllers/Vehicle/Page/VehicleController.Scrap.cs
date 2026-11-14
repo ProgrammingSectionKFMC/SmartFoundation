@@ -737,7 +737,12 @@ namespace SmartFoundation.Mvc.Controllers.Vehicle
                     .Where(x => !x.Contains("الأسباب التالية"))
                     .Select(x =>
                     {
-                        x = System.Text.RegularExpressions.Regex.Replace(x, @"^\s*[\d٠-٩]+\s*[\.\-\)]\s*", "");
+                        x = System.Text.RegularExpressions.Regex.Replace(
+    x,
+    @"^\s*[\d٠-٩]+\s*[\.\-\)]\s*",
+    "",
+    System.Text.RegularExpressions.RegexOptions.None,
+    TimeSpan.FromMilliseconds(250));
                         return x.Trim();
                     })
                     .Where(x => !string.IsNullOrWhiteSpace(x))

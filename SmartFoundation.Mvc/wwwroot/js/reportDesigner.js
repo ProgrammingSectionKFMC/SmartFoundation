@@ -446,7 +446,14 @@
         var rawHtml = ${replacedJson};
 
         // 2) Sanitize ONLY for preview rendering (security)
-        var htmlToRender = rawHtml;
+        var htmlToRender = '';
+
+        if (!${sanitizeHtml ? 'true' : 'false'} ||
+            !window.DOMPurify ||
+            typeof window.DOMPurify.sanitize !== 'function') {
+          root.textContent = 'تعذرت المعاينة الآمنة: مكتبة تنقية HTML غير متاحة.';
+          return;
+        }
         if (${sanitizeHtml ? 'true' : 'false'} && window.DOMPurify) {
           htmlToRender = window.DOMPurify.sanitize(rawHtml, {
             ALLOWED_TAGS: [

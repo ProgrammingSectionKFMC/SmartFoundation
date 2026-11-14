@@ -221,7 +221,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
             };
 
             string dependsBuildingsByResidentUrl = "/crud/DDLFiltered?FK=residentInfoID&textcol=BuildingDisplayName&ValueCol=buildingDetailsID&PageName=BuildingMaintenanceRequest&TableIndex=3";
-            string antiForgeryToken = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "";
             string currentHostName = HostName ?? Request.Host.Value;
 
             var addFields = new List<FieldConfig>
@@ -230,7 +229,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
                 new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType", Type = "hidden", Value = "INSERTBUILDINGMAINTENANCEREQUEST" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = antiForgeryToken },
 
                 new FieldConfig { Name = "p02", Label = "المستفيد", Type = "select", Required = true, ColCss = "6", Options = residentOptions, Select2 = true },
                 new FieldConfig { Name = "p01", Label = "المبنى", Type = "select", Required = true, ColCss = "6", Options = emptyBuildingOptions, Select2 = true, DependsOn = "p02", DependsUrl = dependsBuildingsByResidentUrl },
@@ -245,7 +243,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
                 new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType", Type = "hidden", Value = "UPDATEBUILDINGMAINTENANCEREQUEST" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = antiForgeryToken },
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
 
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "RequestID" },
@@ -262,7 +259,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
                 new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType", Type = "hidden", Value = "CANCELBUILDINGMAINTENANCEREQUEST" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = antiForgeryToken },
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
 
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "RequestID" },

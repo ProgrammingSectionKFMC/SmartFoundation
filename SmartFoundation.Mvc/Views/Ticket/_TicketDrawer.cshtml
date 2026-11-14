@@ -135,7 +135,11 @@
     string ColorStyle(IDictionary<string, object?> row, string key)
     {
         var color = V(row, key);
-        return System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9a-fA-F]{3,8}$")
+        return System.Text.RegularExpressions.Regex.IsMatch(
+    color,
+    "^#[0-9a-fA-F]{3,8}$",
+    System.Text.RegularExpressions.RegexOptions.None,
+    TimeSpan.FromMilliseconds(250))
             ? "--td-c:" + color
             : "";
     }

@@ -1,4 +1,4 @@
-
+﻿
 CREATE PROCEDURE [Housing].[OtherWaitingListSP] 
 (
       @Action                       NVARCHAR(200)
@@ -87,10 +87,10 @@ BEGIN
                 ;THROW 50001, N'فئة سجل الانتظار مطلوبة', 1;
             END
 
-             IF NULLIF(LTRIM(RTRIM(@WaitingOrderTypeID)), N'') IS NULL
-            BEGIN
-                ;THROW 50001, N'ترتيب سجل الانتظار مطلوبة', 1;
-            END
+            -- IF NULLIF(LTRIM(RTRIM(@WaitingOrderTypeID)), N'') IS NULL
+            --BEGIN
+            --    ;THROW 50001, N'ترتيب سجل الانتظار مطلوبة', 1;
+            --END
             END
 
         ----------------------------------------------------------------

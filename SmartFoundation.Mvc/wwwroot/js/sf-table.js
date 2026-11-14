@@ -1,6 +1,175 @@
 ﻿window.__sfTableGlobalBound = window.__sfTableGlobalBound || false;
 
 (function () {
+
+const sfApprovedTableCodes = new Map([
+    ["(function(){varu=window.UtilityTypeID_||'';sfPrintWithBusy(table,{pdf:1,extraParams:{U:u},busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0633\u062c\u0644\u0627\u062a\u0627\u0646\u062a\u0638\u0627\u0631'}});})();", {"kind": "filterPrint", "pdf": 1, "title": "\u0637\u0628\u0627\u0639\u0629 \u0633\u062c\u0644\u0627\u062a \u0627\u0646\u062a\u0638\u0627\u0631", "valueKey": "UtilityTypeID_"}],
+    ["sfPrintWithBusy(table,{pdf:1,busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0623\u0646\u0648\u0627\u0639\u0627\u0644\u0645\u0628\u0627\u0646\u064a'}});", {"kind": "simplePrint", "pdf": 1, "title": "\u0637\u0628\u0627\u0639\u0629 \u0623\u0646\u0648\u0627\u0639 \u0627\u0644\u0645\u0628\u0627\u0646\u064a"}],
+    ["sfPrintWithBusy(table,{pdf:2,busy:{title:'\u0637\u0628\u0627\u0639\u0629\u062e\u0637\u0627\u0628\u062a\u062c\u0631\u064a\u0628\u064a'}});", {"kind": "simplePrint", "pdf": 2, "title": "\u0637\u0628\u0627\u0639\u0629 \u062e\u0637\u0627\u0628 \u062a\u062c\u0631\u064a\u0628\u064a"}],
+    ["constselectedRows=table.getSelectedRows();if(selectedRows.length===1){constrow=selectedRows[0];constrowId=row.p01||row.ActionID;constnid=row.p03||row.NationalID;if(!rowId){alert('\u062e\u0637\u0623:\u0644\u0627\u064a\u0645\u0643\u0646\u0627\u0644\u0639\u062b\u0648\u0631\u0639\u0644\u0649\u0645\u0639\u0631\u0641\u0627\u0644\u0633\u062c\u0644');return;}sfPrintWithBusy(table,{pdf:2,extraParams:{rowId:rowId,NID:nid},busy:{title:'\u0637\u0628\u0627\u0639\u0629\u062e\u0637\u0627\u0628\u0627\u064a\u0642\u0627\u0641\u0627\u0644\u062d\u0633\u0645'}});}", {"kind": "exitPrint", "pdf": 2, "title": "\u0637\u0628\u0627\u0639\u0629 \u062e\u0637\u0627\u0628 \u0627\u064a\u0642\u0627\u0641 \u0627\u0644\u062d\u0633\u0645", "missingMessage": "\u062e\u0637\u0623: \u0644\u0627 \u064a\u0645\u0643\u0646 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0645\u0639\u0631\u0641 \u0627\u0644\u0633\u062c\u0644"}],
+    ["sfPrintWithBusy(table,{pdf:1,busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0628\u064a\u0627\u0646\u0627\u062a\u0627\u0644\u0645\u0633\u062a\u0641\u064a\u062f\u064a\u0646'}});", {"kind": "simplePrint", "pdf": 1, "title": "\u0637\u0628\u0627\u0639\u0629 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0633\u062a\u0641\u064a\u062f\u064a\u0646"}],
+    ["sfPrintWithBusy(table,{pdf:1,busy:{title:'\u0637\u0628\u0627\u0639\u0629\u062a\u0642\u0631\u064a\u0631\u0645\u062a\u0627\u0628\u0639\u0629\u0627\u0644\u0625\u0645\u0647\u0627\u0644'}});", {"kind": "simplePrint", "pdf": 1, "title": "\u0637\u0628\u0627\u0639\u0629 \u062a\u0642\u0631\u064a\u0631 \u0645\u062a\u0627\u0628\u0639\u0629 \u0627\u0644\u0625\u0645\u0647\u0627\u0644"}],
+    ["constselectedRows=table.getSelectedRows();if(selectedRows.length===1){constrow=selectedRows[0];constrowId=row.p01||row.ActionID;constassignPeriodId=row.p20||row.AssignPeriodID;if(!rowId){alert('\u062e\u0637\u0623:\u0644\u0627\u064a\u0645\u0643\u0646\u0627\u0644\u0639\u062b\u0648\u0631\u0639\u0644\u0649\u0645\u0639\u0631\u0641\u0627\u0644\u0633\u062c\u0644');return;}if(!assignPeriodId){alert('\u062e\u0637\u0623:\u0644\u0627\u064a\u0645\u0643\u0646\u0627\u0644\u0639\u062b\u0648\u0631\u0639\u0644\u0649\u0631\u0642\u0645\u0645\u062d\u0636\u0631\u0627\u0644\u062a\u062e\u0635\u064a\u0635');return;}sfPrintWithBusy(table,{pdf:2,extraParams:{rowId:rowId,U:assignPeriodId},busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0627\u0634\u0639\u0627\u0631\u0645\u0631\u0627\u062c\u0639\u0629'}});}", {"kind": "assignStatusPrint", "pdf": 2, "title": "\u0637\u0628\u0627\u0639\u0629 \u0627\u0634\u0639\u0627\u0631 \u0645\u0631\u0627\u062c\u0639\u0629", "missingMessage": "\u062e\u0637\u0623: \u0644\u0627 \u064a\u0645\u0643\u0646 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0645\u0639\u0631\u0641 \u0627\u0644\u0633\u062c\u0644", "missingPeriodMessage": "\u062e\u0637\u0623: \u0644\u0627 \u064a\u0645\u0643\u0646 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0631\u0642\u0645 \u0645\u062d\u0636\u0631 \u0627\u0644\u062a\u062e\u0635\u064a\u0635"}],
+    ["(function(){varu=window.waitingClassID_||'';sfPrintWithBusy(table,{pdf:1,extraParams:{U:u},busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0633\u062c\u0644\u0627\u062a\u0627\u0646\u062a\u0638\u0627\u0631'}});})();", {"kind": "filterPrint", "pdf": 1, "title": "\u0637\u0628\u0627\u0639\u0629 \u0633\u062c\u0644\u0627\u062a \u0627\u0646\u062a\u0638\u0627\u0631", "valueKey": "waitingClassID_"}],
+    ["window.__sfTableActive?.closeModal();", {"kind": "close"}],
+    ["sfPrintWithBusy(table,{pdf:1,extraParams:{reportID:row.DeductListReportID},busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0645\u0633\u064a\u0631\u0627\u0644\u062d\u0633\u0645'}});", {"kind": "reportPrint"}],
+    ["constd=document.getElementById('sf-audit-bills-drawer');constr=Number(d?.dataset.printResidentId);constb=Number(d?.dataset.printBuildingId);consts=Number(d?.dataset.printServiceId);constu=(newURLSearchParams(window.location.search).get('U')||document.querySelector('[name=NationalID]')?.value||'').trim();if(!r||!b||!s||!u){table.showToast('\u0628\u064a\u0627\u0646\u0627\u062a\u0627\u0644\u0645\u0633\u062a\u0641\u064a\u062f\u0623\u0648\u0627\u0644\u062a\u0642\u0631\u064a\u0631\u063a\u064a\u0631\u0645\u0643\u062a\u0645\u0644\u0629\u060c\u064a\u0631\u062c\u0649\u0625\u0639\u0627\u062f\u0629\u0627\u062e\u062a\u064a\u0627\u0631\u0627\u0644\u0645\u0633\u062a\u0641\u064a\u062f','error');return;}sfPrintWithBusy(table,{pdf:2,extraParams:{U:u,printResidentID:r,printBuildingID:b,printServiceID:s},busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0627\u0644\u0645\u0637\u0627\u0644\u0628\u0627\u062a\u0627\u0644\u0645\u0627\u0644\u064a\u0629'}});", {"kind": "auditPrint", "drawerId": "sf-audit-bills-drawer", "pdf": 2, "title": "\u0637\u0628\u0627\u0639\u0629 \u0627\u0644\u0645\u0637\u0627\u0644\u0628\u0627\u062a \u0627\u0644\u0645\u0627\u0644\u064a\u0629"}],
+    ["constd=document.getElementById('sf-audit-payments-drawer');constr=Number(d?.dataset.printResidentId);constb=Number(d?.dataset.printBuildingId);consts=Number(d?.dataset.printServiceId);constu=(newURLSearchParams(window.location.search).get('U')||document.querySelector('[name=NationalID]')?.value||'').trim();if(!r||!b||!s||!u){table.showToast('\u0628\u064a\u0627\u0646\u0627\u062a\u0627\u0644\u0645\u0633\u062a\u0641\u064a\u062f\u0623\u0648\u0627\u0644\u062a\u0642\u0631\u064a\u0631\u063a\u064a\u0631\u0645\u0643\u062a\u0645\u0644\u0629\u060c\u064a\u0631\u062c\u0649\u0625\u0639\u0627\u062f\u0629\u0627\u062e\u062a\u064a\u0627\u0631\u0627\u0644\u0645\u0633\u062a\u0641\u064a\u062f','error');return;}sfPrintWithBusy(table,{pdf:3,extraParams:{U:u,printResidentID:r,printBuildingID:b,printServiceID:s},busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0627\u0644\u0633\u062f\u0627\u062f\u0627\u062a\u0627\u0644\u0645\u0627\u0644\u064a\u0629'}});", {"kind": "auditPrint", "drawerId": "sf-audit-payments-drawer", "pdf": 3, "title": "\u0637\u0628\u0627\u0639\u0629 \u0627\u0644\u0633\u062f\u0627\u062f\u0627\u062a \u0627\u0644\u0645\u0627\u0644\u064a\u0629"}],
+    ["constform=document.getElementById('custodyFilterForm');constquery=newURLSearchParams();['chassisNumber','generalNo','fromDate','toDate'].forEach(name=>{constvalue=form?.querySelector(`[name='${name}']`)?.value?.trim();if(value)query.set(name,value);});window.location.href='/Vehicle/Custody'+(query.toString()?'?'+query.toString():'');", {"kind": "custodyFilter"}],
+    ["window.location.href='/Vehicle/Custody';", {"kind": "custodyReset"}],
+    ["sfPrintWithBusy(table,{pdf:1,busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0628\u064a\u0627\u0646\u0627\u062a\u0627\u0644\u0639\u0647\u062f\u0627\u0644\u0646\u0634\u0637\u0629'}});", {"kind": "simplePrint", "pdf": 1, "title": "\u0637\u0628\u0627\u0639\u0629 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0639\u0647\u062f \u0627\u0644\u0646\u0634\u0637\u0629"}],
+    ["sfPrintWithBusy(table,{pdf:2,busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0633\u062c\u0644\u0627\u0644\u0639\u0647\u062f'}});", {"kind": "simplePrint", "pdf": 2, "title": "\u0637\u0628\u0627\u0639\u0629 \u0633\u062c\u0644 \u0627\u0644\u0639\u0647\u062f"}],
+    ["sfOpenGeneralInsertModal", {"kind": "global", "name": "sfOpenGeneralInsertModal"}],
+    ["sfOpenGeneralEditModal", {"kind": "global", "name": "sfOpenGeneralEditModal"}],
+    ["sfOpenGeneralCloseModal", {"kind": "global", "name": "sfOpenGeneralCloseModal"}],
+    ["constselectedRows=table.getSelectedRows();if(selectedRows.length===1){constrow=selectedRows[0];constrowId=row.MaintOrdID||row.p01;if(!rowId){alert('\u062e\u0637\u0623:\u0644\u0627\u064a\u0645\u0643\u0646\u0627\u0644\u0639\u062b\u0648\u0631\u0639\u0644\u0649\u0645\u0639\u0631\u0641\u0623\u0645\u0631\u0627\u0644\u0635\u064a\u0627\u0646\u0629');return;}sfPrintWithBusy(table,{pdf:2,extraParams:{rowId:rowId},busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0646\u0645\u0648\u0630\u062c\u062a\u0641\u062a\u064a\u0634\u0648\u0635\u064a\u0627\u0646\u0629\u0627\u0644\u0645\u0639\u062f\u0627\u062a'}});}", {"kind": "maintPrint", "pdf": 2, "title": "\u0637\u0628\u0627\u0639\u0629 \u0646\u0645\u0648\u0630\u062c \u062a\u0641\u062a\u064a\u0634 \u0648\u0635\u064a\u0627\u0646\u0629 \u0627\u0644\u0645\u0639\u062f\u0627\u062a", "missingMessage": "\u062e\u0637\u0623: \u0644\u0627 \u064a\u0645\u0643\u0646 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0645\u0639\u0631\u0641 \u0623\u0645\u0631 \u0627\u0644\u0635\u064a\u0627\u0646\u0629"}],
+    ["constf=document.getElementById('reportFilterForm');constm=f.querySelector('[name=\"month\"]');consty=f.querySelector('[name=\"year\"]');consturl=newURL(window.location.pathname,window.location.origin);if(m&&m.value)url.searchParams.set('month',m.value);if(y&&y.value)url.searchParams.set('year',y.value);window.location.href=url.toString();", {"kind": "maintFilter"}],
+    ["window.location.href=window.location.pathname;", {"kind": "maintReset"}],
+    ["sfPrintWithBusy(table,{pdf:2,busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0633\u062c\u0644\u0637\u0644\u0628\u0627\u062a\u0627\u0644\u0635\u064a\u0627\u0646\u0629'}});", {"kind": "simplePrint", "pdf": 2, "title": "\u0637\u0628\u0627\u0639\u0629 \u0633\u062c\u0644 \u0637\u0644\u0628\u0627\u062a \u0627\u0644\u0635\u064a\u0627\u0646\u0629"}],
+    ["sfOpenClosePeriodicModal", {"kind": "global", "name": "sfOpenClosePeriodicModal"}],
+    ["sfOpenMoveGroupModal", {"kind": "global", "name": "sfOpenMoveGroupModal"}],
+    ["constselectedRows=table.getSelectedRows();if(selectedRows.length===1){constrow=selectedRows[0];constrowId=row.MaintOrdID||row.p01;if(!rowId){alert('\u062e\u0637\u0623');return;}sfPrintWithBusy(table,{pdf:2,extraParams:{rowId:rowId},busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0646\u0645\u0648\u0630\u062c\u062a\u0641\u062a\u064a\u0634\u0648\u0635\u064a\u0627\u0646\u0629\u0627\u0644\u0645\u0639\u062f\u0627\u062a'}});}", {"kind": "maintPrint", "pdf": 2, "title": "\u0637\u0628\u0627\u0639\u0629 \u0646\u0645\u0648\u0630\u062c \u062a\u0641\u062a\u064a\u0634 \u0648\u0635\u064a\u0627\u0646\u0629 \u0627\u0644\u0645\u0639\u062f\u0627\u062a", "missingMessage": "\u062e\u0637\u0623"}],
+    ["sfOpenScrapInsertModal", {"kind": "global", "name": "sfOpenScrapInsertModal"}],
+    ["constselectedRows=table.getSelectedRows();if(selectedRows.length===1){constrow=selectedRows[0];constrowId=row.ScrapID||row.scrapID||row.p01;if(!rowId){toastr.warning('\u062a\u0639\u0630\u0631\u062a\u062d\u062f\u064a\u062f\u0631\u0642\u0645\u0627\u0644\u0645\u062d\u0636\u0631');return;}sfPrintWithBusy(table,{pdf:2,extraParams:{rowId:rowId},busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0645\u062d\u0636\u0631\u0627\u0644\u0625\u062a\u0644\u0627\u0641'}});}", {"kind": "scrapPrint", "pdf": 2, "title": "\u0637\u0628\u0627\u0639\u0629 \u0645\u062d\u0636\u0631 \u0627\u0644\u0625\u062a\u0644\u0627\u0641", "missingMessage": "\u062a\u0639\u0630\u0631 \u062a\u062d\u062f\u064a\u062f \u0631\u0642\u0645 \u0627\u0644\u0645\u062d\u0636\u0631"}],
+    ["sfPrintWithBusy(table,{pdf:1,busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0628\u064a\u0627\u0646\u0627\u062a\u0627\u0644\u0645\u0631\u0643\u0628\u0627\u062a'}});", {"kind": "simplePrint", "pdf": 1, "title": "\u0637\u0628\u0627\u0639\u0629 \u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0631\u0643\u0628\u0627\u062a"}],
+    ["sfPrintWithBusy(table,{pdf:1,busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0642\u0627\u0626\u0645\u0629\u0627\u0644\u0645\u062e\u0627\u0644\u0641\u0627\u062a'}});", {"kind": "simplePrint", "pdf": 1, "title": "\u0637\u0628\u0627\u0639\u0629 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0645\u062e\u0627\u0644\u0641\u0627\u062a"}]
+]);
+
+
+// S1523 Stage3B: bounded legacy callback dispatcher. No JS source evaluation.
+function sfRunApprovedTableClick(table, code, row, action) {
+    const key = String(code ?? "").replace(/\s+/g, "");
+    let rule = sfApprovedTableCodes.get(key);
+
+    // The only data-bearing legacy callback uses a JSON-encoded class/period identifier.
+    if (!rule) {
+        const variablePrint = /^sfPrintWithBusy\(table,\{pdf:3,extraParams:\{U:("(?:\\.|[^"\\])*"|null)\},busy:\{title:'(\u0637\u0628\u0627\u0639\u0629\u0645\u062d\u0636\u0631\u0627\u0644\u062a\u062e\u0635\u064a\u0635|\u0637\u0628\u0627\u0639\u0629\u0645\u062d\u0636\u0631\u062d\u0627\u0644\u0627\u062a\u0627\u0644\u062a\u062e\u0635\u064a\u0635)'\}\}\);?$/.exec(key);
+        if (variablePrint) {
+            const parsed = JSON.parse(variablePrint[1]);
+            if (typeof parsed !== "string" || parsed.length > 128) {
+                throw new Error("Invalid print filter");
+            }
+            const title = variablePrint[2] === "\u0637\u0628\u0627\u0639\u0629\u0645\u062d\u0636\u0631\u0627\u0644\u062a\u062e\u0635\u064a\u0635"
+                ? "\u0637\u0628\u0627\u0639\u0629 \u0645\u062d\u0636\u0631 \u0627\u0644\u062a\u062e\u0635\u064a\u0635"
+                : "\u0637\u0628\u0627\u0639\u0629 \u0645\u062d\u0636\u0631 \u062d\u0627\u0644\u0627\u062a \u0627\u0644\u062a\u062e\u0635\u064a\u0635";
+            rule = { kind: "periodPrint", pdf: 3, title, value: parsed };
+        }
+    }
+    if (!rule) throw new Error("Unsupported table callback");
+
+    const doPrint = (cfg) => {
+        if (typeof sfPrintWithBusy !== "function") {
+            throw new Error("Print helper unavailable");
+        }
+        sfPrintWithBusy(table, cfg);
+    };
+    const selected = () => {
+        const rows = table.getSelectedRows();
+        return Array.isArray(rows) && rows.length === 1 ? rows[0] : null;
+    };
+
+    switch (rule.kind) {
+        case "simplePrint":
+            doPrint({ pdf: rule.pdf, busy: { title: rule.title } });
+            return true;
+        case "filterPrint":
+            doPrint({ pdf: rule.pdf, extraParams: { U: window[rule.valueKey] || "" }, busy: { title: rule.title } });
+            return true;
+        case "periodPrint":
+            doPrint({ pdf: rule.pdf, extraParams: { U: rule.value }, busy: { title: rule.title } });
+            return true;
+        case "exitPrint": {
+            const r = selected(); if (!r) return true;
+            const rowId = r.p01 || r.ActionID;
+            const nid = r.p03 || r.NationalID;
+            if (!rowId) { alert(rule.missingMessage); return true; }
+            doPrint({ pdf: rule.pdf, extraParams: { rowId, NID: nid }, busy: { title: rule.title } });
+            return true;
+        }
+        case "assignStatusPrint": {
+            const r = selected(); if (!r) return true;
+            const rowId = r.p01 || r.ActionID;
+            const assignPeriodId = r.p20 || r.AssignPeriodID;
+            if (!rowId) { alert(rule.missingMessage); return true; }
+            if (!assignPeriodId) { alert(rule.missingPeriodMessage); return true; }
+            doPrint({ pdf: rule.pdf, extraParams: { rowId, U: assignPeriodId }, busy: { title: rule.title } });
+            return true;
+        }
+        case "maintPrint": {
+            const r = selected(); if (!r) return true;
+            const rowId = r.MaintOrdID || r.p01;
+            if (!rowId) { alert(rule.missingMessage); return true; }
+            doPrint({ pdf: rule.pdf, extraParams: { rowId }, busy: { title: rule.title } });
+            return true;
+        }
+        case "scrapPrint": {
+            const r = selected(); if (!r) return true;
+            const rowId = r.ScrapID || r.scrapID || r.p01;
+            if (!rowId) { window.toastr?.warning?.(rule.missingMessage); return true; }
+            doPrint({ pdf: rule.pdf, extraParams: { rowId }, busy: { title: rule.title } });
+            return true;
+        }
+        case "reportPrint":
+            if (!row) throw new Error("Missing report row");
+            doPrint({ pdf: 1, extraParams: { reportID: row.DeductListReportID }, busy: { title: "\u0637\u0628\u0627\u0639\u0629 \u0645\u0633\u064a\u0631 \u0627\u0644\u062d\u0633\u0645" } });
+            return true;
+        case "auditPrint": {
+            const d = document.getElementById(rule.drawerId);
+            const r = Number(d?.dataset.printResidentId);
+            const b = Number(d?.dataset.printBuildingId);
+            const s = Number(d?.dataset.printServiceId);
+            const u = (
+                new URLSearchParams(window.location.search).get("U") ||
+                document.querySelector("[name=NationalID]")?.value || ""
+            ).trim();
+            if (!r || !b || !s || !u) {
+                table.showToast("\u0628\u064a\u0627\u0646\u0627\u062a \u0627\u0644\u0645\u0633\u062a\u0641\u064a\u062f \u0623\u0648 \u0627\u0644\u062a\u0642\u0631\u064a\u0631 \u063a\u064a\u0631 \u0645\u0643\u062a\u0645\u0644\u0629\u060c \u064a\u0631\u062c\u0649 \u0625\u0639\u0627\u062f\u0629 \u0627\u062e\u062a\u064a\u0627\u0631 \u0627\u0644\u0645\u0633\u062a\u0641\u064a\u062f", "error");
+                return true;
+            }
+            doPrint({ pdf: rule.pdf, extraParams: { U: u, printResidentID: r, printBuildingID: b, printServiceID: s }, busy: { title: rule.title } });
+            return true;
+        }
+        case "global": {
+            // Only predefined function names appear in the rule table.
+            const fn = window[rule.name];
+            if (typeof fn !== "function") throw new Error("Action function unavailable");
+            fn(row || null, action, table);
+            return true;
+        }
+        case "close":
+            window.__sfTableActive?.closeModal?.();
+            return true;
+        case "custodyFilter": {
+            const form = document.getElementById("custodyFilterForm");
+            const query = new URLSearchParams();
+            ["chassisNumber", "generalNo", "fromDate", "toDate"].forEach(name => {
+                const value = form?.querySelector(`[name='${name}']`)?.value?.trim();
+                if (value) query.set(name, value);
+            });
+            window.location.href = "/Vehicle/Custody" + (query.toString() ? "?" + query.toString() : "");
+            return true;
+        }
+        case "custodyReset":
+            window.location.href = "/Vehicle/Custody";
+            return true;
+        case "maintFilter": {
+            const f = document.getElementById("reportFilterForm");
+            const m = f.querySelector('[name="month"]');
+            const y = f.querySelector('[name="year"]');
+            const url = new URL(window.location.pathname, window.location.origin);
+            if (m && m.value) url.searchParams.set("month", m.value);
+            if (y && y.value) url.searchParams.set("year", y.value);
+            window.location.href = url.toString();
+            return true;
+        }
+        case "maintReset":
+            window.location.href = window.location.pathname;
+            return true;
+        default:
+            throw new Error("Unknown approved table callback type");
+    }
+}
+
     const register = () => {
         Alpine.data("sfTable", (cfg) => ({
 
@@ -4164,18 +4333,8 @@
                         try {
                             const code = String(clickJs).trim();
 
-                            const isFnCallOrName = /^[a-zA-Z_$][\w$]*(\s*\(.*\))?$/.test(code);
-                            if (isFnCallOrName) {
-                                const fnName = code.split("(")[0].trim();
-                                const fn = window?.[fnName];
-                                if (typeof fn === "function") {
-                                    fn(row || null, action, this);
-                                    return;
-                                }
-                            }
-
-                            const runner = new Function("row", "action", "table", code);
-                            runner(row || null, action, this);
+                            // Only audited callbacks may run: no arbitrary source evaluation.
+                            sfRunApprovedTableClick(this, code, row || null, action);
                             return;
 
                         } catch (err) {
@@ -4189,8 +4348,53 @@
                         if (beforeJs && String(beforeJs).trim()) {
                             try {
                                 const code = String(beforeJs).trim();
-                                const runner = new Function("table", "act", "row", code);
-                                runner(this, action, row || null);
+                                const normalized = code.replace(/\s+/g, " ").trim();
+const knownBeforeOpen = {
+    request: "var r = row || table.getSelectedRows?.()[0]; var fs = act.openForm \u0026\u0026 act.openForm.fields; if (fs \u0026\u0026 r) { fs.forEach(function(f) { if (f.name === \u0027p02\u0027) f.value = \u0027\u0027; if (f.name === \u0027p03\u0027) f.value = r.currentDSDID_FK || r[\u0027currentDSDID_FK\u0027] || \u0027\u0027; if (f.name === \u0027p04\u0027) f.value = \u0027\u0027; if (f.name === \u0027p05\u0027) f.value = \u0027\u0027; }); }",
+    respond: "var r = row || table.getSelectedRows?.()[0]; var fs = act.openForm \u0026\u0026 act.openForm.fields; if (fs \u0026\u0026 r) { fs.forEach(function(f) { if (f.name === \u0027p01\u0027) f.value = r.openClarificationRequestID || r[\u0027openClarificationRequestID\u0027] || \u0027\u0027; if (f.name === \u0027p02\u0027) f.value = \u0027\u0027; }); }",
+    child: "var rows = table.getSelectedRows(); if (rows \u0026\u0026 rows.length === 1) { var r = rows[0]; var fs = act.openForm \u0026\u0026 act.openForm.fields; if (fs) { fs.forEach(function(f) { if (f.name === \u0027p02\u0027) f.value = r.serviceID_FK || r[\u0027serviceID_FK\u0027] || \u0027\u0027; if (f.name === \u0027p10\u0027) f.value = r.currentDSDID_FK || r[\u0027currentDSDID_FK\u0027] || \u0027\u0027; }); } }"
+};
+const form = action.openForm ?? action.OpenForm ?? null;
+const formId = form?.formId ?? form?.FormId ?? "";
+const fields = form?.fields ?? form?.Fields ?? null;
+
+if (normalized === "sfRouteEditForm(table, act);") {
+    if (typeof sfRouteEditForm !== "function") {
+        throw new Error("sfRouteEditForm is not registered");
+    }
+    sfRouteEditForm(this, action);
+} else if (normalized === knownBeforeOpen.request && formId === "requestClarificationForm") {
+    const r = row || this.getSelectedRows?.()[0];
+    if (fields && r) {
+        fields.forEach(function (f) {
+            if (f.name === "p02") f.value = "";
+            if (f.name === "p03") f.value = r.currentDSDID_FK || r["currentDSDID_FK"] || "";
+            if (f.name === "p04") f.value = "";
+            if (f.name === "p05") f.value = "";
+        });
+    }
+} else if (normalized === knownBeforeOpen.respond && formId === "respondClarificationForm") {
+    const r = row || this.getSelectedRows?.()[0];
+    if (fields && r) {
+        fields.forEach(function (f) {
+            if (f.name === "p01") f.value = r.openClarificationRequestID || r["openClarificationRequestID"] || "";
+            if (f.name === "p02") f.value = "";
+        });
+    }
+} else if (normalized === knownBeforeOpen.child && formId === "childTicketForm") {
+    const rows = this.getSelectedRows();
+    if (rows && rows.length === 1) {
+        const r = rows[0];
+        if (fields) {
+            fields.forEach(function (f) {
+                if (f.name === "p02") f.value = r.serviceID_FK || r["serviceID_FK"] || "";
+                if (f.name === "p10") f.value = r.currentDSDID_FK || r["currentDSDID_FK"] || "";
+            });
+        }
+    }
+} else {
+    throw new Error("Unsupported modal callback");
+}
 
                             } catch (err) {
                                 this.showToast("فشل تجهيز المودال", "error");
@@ -4234,12 +4438,29 @@
 
                         if (beforeJs && String(beforeJs).trim()) {
                             try {
-                                const runner = new Function(
-                                    "table", "act", "row",
-                                    String(beforeJs).trim()
-                                );
+                                const normalized = String(beforeJs).replace(/\s+/g, "");
+const supportedDrawer =
+    drawerId === "sf-audit-bills-drawer" ||
+    drawerId === "sf-audit-payments-drawer";
 
-                                runner(this, action, row || null);
+const expected =
+    "constd=document.getElementById('" + drawerId + "');" +
+    "if(d&&row){" +
+    "d.dataset.printResidentId=String(row.p02??'');" +
+    "d.dataset.printServiceId=String(row.p03??'');" +
+    "d.dataset.printBuildingId=String(row.p05??'');" +
+    "}";
+
+if (!supportedDrawer || normalized !== expected) {
+    throw new Error("Unsupported drawer callback");
+}
+
+const d = document.getElementById(drawerId);
+if (d && row) {
+    d.dataset.printResidentId = String(row.p02 ?? "");
+    d.dataset.printServiceId = String(row.p03 ?? "");
+    d.dataset.printBuildingId = String(row.p05 ?? "");
+}
                             } catch (err) {
                                 this.showToast(
                                     "فشل تجهيز اللوحة الجانبية",

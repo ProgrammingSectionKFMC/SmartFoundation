@@ -149,7 +149,6 @@ namespace SmartFoundation.Mvc.Controllers.Support
                 new FieldConfig { Name = "p04", Label = "يحوّل التذاكر", Type = "select", ColCss = "6", Required = true, Placeholder = "", Options = yesNoOptions },
                 new FieldConfig { Name = "p05", Label = "نشط", Type = "select", ColCss = "6", Required = true, Placeholder = "", Options = yesNoOptions }
             };
-            addMemberFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             addMemberFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "STM_ADD_MEMBER" });
             addMemberFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
             addMemberFields.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });
@@ -162,7 +161,6 @@ namespace SmartFoundation.Mvc.Controllers.Support
                 new FieldConfig { Name = "p04", Label = "يحوّل التذاكر", Type = "select", ColCss = "6", Required = true, Placeholder = "", Options = yesNoOptions },
                 new FieldConfig { Name = "p05", Label = "نشط", Type = "select", ColCss = "6", Required = true, Placeholder = "", Options = yesNoOptions }
             };
-            updateMemberFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             updateMemberFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "STM_UPDATE_MEMBER" });
             updateMemberFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
             updateMemberFields.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });
@@ -172,7 +170,6 @@ namespace SmartFoundation.Mvc.Controllers.Support
             {
                 new FieldConfig { Name = "p01", Type = "hidden" }
             };
-            deactivateMemberFields.Insert(0, new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") });
             deactivateMemberFields.Insert(0, new FieldConfig { Name = "ActionType", Type = "hidden", Value = "STM_DEACTIVATE_MEMBER" });
             deactivateMemberFields.Insert(0, new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName });
             deactivateMemberFields.Insert(0, new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName });

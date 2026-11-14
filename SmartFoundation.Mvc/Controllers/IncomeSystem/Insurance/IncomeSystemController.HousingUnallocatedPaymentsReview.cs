@@ -159,7 +159,6 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
                 new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType", Type = "hidden", Value = "INSERTUNALLOCATEDPAYMENTREFUND" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 new FieldConfig { Name = "p01", Label = "الرقم المرجعي للمستفيد", Type = "hidden", Readonly = true },
                 new FieldConfig { Name = "p02", Label = "نوع الخدمة", Type = "hidden", Readonly = true },

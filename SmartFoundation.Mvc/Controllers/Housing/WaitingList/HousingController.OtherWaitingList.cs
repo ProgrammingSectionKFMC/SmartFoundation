@@ -12,7 +12,7 @@ namespace SmartFoundation.Mvc.Controllers.Housing
 {
     public partial class HousingController : Controller
     {
-        public async Task<IActionResult> OtherWaitingList(int pdf = 0)
+        public async Task<IActionResult> OtherWaitingList([FromQuery(Name = "U")] string? waitingClassID_ = null,int pdf = 0)
         {
 
 
@@ -24,7 +24,7 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 return RedirectToAction("Index", "Login", new { logout = 4 });
             }
 
-            string? waitingClassID_ = Request.Query["U"].FirstOrDefault();
+           // string? waitingClassID_ = Request.Query["U"].FirstOrDefault();
 
             waitingClassID_ = string.IsNullOrWhiteSpace(waitingClassID_) ? null : waitingClassID_.Trim();
 
@@ -354,7 +354,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
 
 
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
 
                 // selection context
                 new FieldConfig { Name = rowIdField, Type = "hidden" },

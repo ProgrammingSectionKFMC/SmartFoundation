@@ -1,4 +1,5 @@
-﻿using ExcelDataReader;
+﻿using Microsoft.AspNetCore.Http;
+using ExcelDataReader;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
@@ -68,44 +69,30 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
         // ===============================
         // Request type
         // ===============================
+        private const string ExcelAjaxFlagKey = "ImportExcelForBuildingPayment.IsAjaxRequest";
+
         private bool IsAjaxRequest()
         {
             if (Request.Path.Equals(
-        "/IncomeSystem/ImportExcelForBuildingPaymentUpload",
-        StringComparison.OrdinalIgnoreCase))
+                "/IncomeSystem/ImportExcelForBuildingPaymentUpload",
+                StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }
 
-            var xrw = Request.Headers["X-Requested-With"].ToString();
-            if (!string.IsNullOrWhiteSpace(xrw) && xrw.Equals("XMLHttpRequest", StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            var accept = Request.Headers["Accept"].ToString();
-            if (!string.IsNullOrWhiteSpace(accept) && accept.Contains("application/json", StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            return false;
+            return HttpContext.Items.TryGetValue(ExcelAjaxFlagKey, out var flag) && flag is true;
         }
 
-        // ===============================
-        // Detect Browser Reload (F5 / Ctrl+R)
-        // ===============================
-        private bool IsBrowserRefresh()
+        private void SetExcelAjaxFlag(string? xrw, string? accept)
         {
-            var cc = Request.Headers["Cache-Control"].ToString();
-            if (!string.IsNullOrWhiteSpace(cc) && cc.Contains("max-age=0", StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            var pragma = Request.Headers["Pragma"].ToString();
-            if (!string.IsNullOrWhiteSpace(pragma) && pragma.Contains("no-cache", StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            return false;
+            HttpContext.Items[ExcelAjaxFlagKey] =
+                string.Equals(xrw, "XMLHttpRequest", StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(accept) &&
+                 accept.Contains("application/json", StringComparison.OrdinalIgnoreCase));
         }
 
         // ===============================
-        // Unified Toastr responder (✅ RedirectToAction تم تغييره)
+        // Unified Toastr responder
         // ===============================
         private IActionResult RespondSuccess(string msg, object? data = null)
         {
@@ -158,12 +145,6 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
 
 
            
-
-            var referer = Request.Headers["Referer"].FirstOrDefault();
-            bool isDirectOpen = string.IsNullOrWhiteSpace(referer);
-
-            if (isDirectOpen)
-                ClearExcelSession(deletePhysicalFile: true);
 
             ControllerName = "IncomeSystem";
             PageName = nameof(ImportExcelForBuildingPayment);
@@ -499,13 +480,13 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                     },
                     ErrorMessageType = "يجب رفع ملف Excel فقط (.xls أو .xlsx).",
-                    ErrorMessageSize = "حجم الملف أكبر من 10MB.",
+                    ErrorMessageSize = "حجم الملف أكبر من 8MB.",
                     ErrorMessageCount = "يسمح برفع ملف واحد فقط.",
-                    ErrorMessageTotal = "إجمالي الحجم أكبر من 10MB.",
+                    ErrorMessageTotal = "إجمالي الحجم أكبر من 8MB.",
                     Multiple = false,
                     MaxFiles = 1,
-                    MaxFileSize = 10,
-                    MaxTotalSize = 10,
+                    MaxFileSize = 8,
+                    MaxTotalSize = 8,
                     AllowEmptyFile = false,
                     Required = true,
                     EnablePreview = false,
@@ -949,10 +930,16 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
         // ===============================
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [RequestSizeLimit(20 * 1024 * 1024)]
-        [RequestFormLimits(MultipartBodyLengthLimit = 20 * 1024 * 1024)]
-        public async Task<IActionResult> ImportExcelForBuildingPaymentUpload()
+        [RequestSizeLimit(8_000_000)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 7_900_000)]
+        public async Task<IActionResult> ImportExcelForBuildingPaymentUpload(
+            [FromForm(Name = "attachments")] IFormFile? uploadFile = null,
+            [FromForm(Name = "attachments[]")] IFormFile? legacyUploadFile = null,
+            [FromHeader(Name = "X-Requested-With")] string? excelAjaxHeader = null,
+            [FromHeader(Name = "Accept")] string? excelAcceptHeader = null)
         {
+
+            SetExcelAjaxFlag(excelAjaxHeader, excelAcceptHeader);
 
             if (!InitPageContext(out var redirect))
                 return redirect!;
@@ -965,10 +952,7 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
 
             try
             {
-                var file =
-                    Request.Form.Files.GetFile("attachments")
-                    ?? Request.Form.Files.GetFile("attachments[]")
-                    ?? Request.Form.Files.FirstOrDefault();
+                var file = uploadFile ?? legacyUploadFile;
 
                 if (file == null || file.Length == 0)
                     return RespondError("لم يتم اختيار ملف.");
@@ -1028,18 +1012,15 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
                 // ============================================================
                 // Maximum File Size
                 // ============================================================
-                const long maxBytes = 10L * 1024L * 1024L;
+                const long maxBytes = 7_900_000L;
 
                 if (file.Length > maxBytes)
-                    return RespondError("حجم الملف أكبر من 10MB.");
+                    return RespondError("حجم الملف أكبر من 8MB.");
 
                 // ============================================================
                 // Save
                 // ============================================================
-                var saveDir = Path.Combine(
-                    _env.WebRootPath,
-                    "uploads",
-                    "excel");
+                var saveDir = Path.Combine(_env.ContentRootPath, "PrivateUploads", "Excel");
 
                 Directory.CreateDirectory(saveDir);
 
@@ -1054,8 +1035,7 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
                     await file.CopyToAsync(fs);
                 }
 
-                var relative =
-                    $"/uploads/excel/{storedName}";
+                var relative = storedName;
 
                 SaveExcelFileInfo(
                     fullPath,
@@ -1163,8 +1143,12 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
      string? p08,
      string? p09,
      string? p10,
-     string? p14)
+     string? p14,
+      [FromHeader(Name = "X-Requested-With")] string? excelAjaxHeader = null,
+      [FromHeader(Name = "Accept")] string? excelAcceptHeader = null)
         {
+
+            SetExcelAjaxFlag(excelAjaxHeader, excelAcceptHeader);
 
             if (!InitPageContext(out var redirect))
                 return redirect!;
@@ -1875,7 +1859,7 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
         {
             try
             {
-                var dir = Path.Combine(_env.WebRootPath, "uploads", "excel");
+                var dir = Path.Combine(_env.ContentRootPath, "PrivateUploads", "Excel");
                 if (!Directory.Exists(dir)) return;
 
                 var cutoff = DateTime.Now.AddDays(-olderThanDays);

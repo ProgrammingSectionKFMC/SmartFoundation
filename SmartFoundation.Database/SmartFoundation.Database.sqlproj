@@ -457,8 +457,6 @@
     <Build Include="Housing\Views\V_GetGeneralListActionForBuilding.sql" />
     <Build Include="Housing\Views\V_GetGeneralListActionForResident.sql" />
     <Build Include="Housing\Views\V_GetGeneralListForBuilding.sql" />
-    <Build Include="Housing\Views\V_GetGeneralListForBuilding_20261110.sql" />
-    <Build Include="Housing\Views\V_GetGeneralListForBuilding_20261111.sql" />
     <Build Include="Housing\Views\V_GetGeneralListForBuildingWithRent.sql" />
     <Build Include="Housing\Views\V_GetGeneralListForResident.sql" />
     <Build Include="Housing\Views\V_GetListAllMetersLastAndBeforeLastRead_WithWrap.sql" />
@@ -806,15 +804,9 @@
       <QuotedIdentifier>Off</QuotedIdentifier>
     </Build>
     <Build Include="VIC\Views\V_Dashboard_VehicleStatus.sql" />
-    <Build Include="Housing\Views\V_GetGeneralListForBuilding_Candidate_Operational_V7.sql" />
-    <Build Include="Housing\Views\V_GetGeneralListForBuilding_Candidate_Operational_V6.sql" />
-    <Build Include="Housing\Views\V_GetGeneralListForBuilding_Candidate_Operational_V5.sql" />
-    <Build Include="Housing\Views\V_GetGeneralListForBuilding_Candidate_Operational_V4.sql" />
-    <Build Include="Housing\Views\V_GetGeneralListForBuilding_Candidate_Operational_V3.sql" />
-    <Build Include="Housing\Views\V_GetGeneralListForBuilding_Candidate_Operational_V2.sql" />
-    <Build Include="Housing\Views\V_GetGeneralListForBuilding_Candidate_Operational.sql" />
     <Build Include="VIC\Stored Procedures\TransferRequestSP.sql" />
     <Build Include="VIC\Stored Procedures\TransferRequestDL.sql" />
+    <Build Include="Housing\Views\V_GetGeneralListForBuilding_20261113_203500.sql" />
   </ItemGroup>
   <ItemGroup>
     <ArtifactReference Include="$(DacPacRootPath)\Extensions\Microsoft\SQLDB\Extensions\SqlServer\150\SqlSchemas\master.dacpac">

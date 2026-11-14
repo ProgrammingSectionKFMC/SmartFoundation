@@ -23,8 +23,8 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
             if (string.IsNullOrWhiteSpace(usersId))
                 return RedirectToAction("Index", "Login", new { logout = 4 });
 
-            string? year_ = Request.Query["year"].FirstOrDefault();
-            string? month_ = Request.Query["month"].FirstOrDefault();
+            string? year_ = year?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string? month_ = month?.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
             year_ = string.IsNullOrWhiteSpace(year_) ? null : year_.Trim();
             month_ = string.IsNullOrWhiteSpace(month_) ? null : month_.Trim();
@@ -960,14 +960,6 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
                         Value = ControllerName
                     },
                 
-                    new FieldConfig
-                    {
-                        Name = "__RequestVerificationToken",
-                        Type = "hidden",
-                        Value =
-                            Request.Headers["RequestVerificationToken"]
-                            .FirstOrDefault() ?? ""
-                    },
                 
                     new FieldConfig
                     {
@@ -1108,14 +1100,6 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
                     Value = ControllerName
                 },
 
-                new FieldConfig
-                {
-                    Name = "__RequestVerificationToken",
-                    Type = "hidden",
-                    Value =
-                        Request.Headers["RequestVerificationToken"]
-                        .FirstOrDefault() ?? ""
-                },
 
 
                 // selection context
@@ -1252,14 +1236,6 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
                     Value = ControllerName
                 },
 
-                new FieldConfig
-                {
-                    Name = "__RequestVerificationToken",
-                    Type = "hidden",
-                    Value =
-                        Request.Headers["RequestVerificationToken"]
-                        .FirstOrDefault() ?? ""
-                },
 
 
                 // selection context
@@ -1413,14 +1389,6 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
                     Value = ControllerName
                 },
 
-                new FieldConfig
-                {
-                    Name = "__RequestVerificationToken",
-                    Type = "hidden",
-                    Value =
-                        Request.Headers["RequestVerificationToken"]
-                        .FirstOrDefault() ?? ""
-                },
 
 
                 // selection context
@@ -1525,12 +1493,6 @@ namespace SmartFoundation.Mvc.Controllers.IncomeSystem
     new FieldConfig { Name = "redirectUrl", Type = "hidden", Value = currentUrl },
     new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName },
     new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-    new FieldConfig
-    {
-        Name = "__RequestVerificationToken",
-        Type = "hidden",
-        Value = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? ""
-    },
     new FieldConfig { Name = rowIdField, Type = "hidden" },
     new FieldConfig
     {

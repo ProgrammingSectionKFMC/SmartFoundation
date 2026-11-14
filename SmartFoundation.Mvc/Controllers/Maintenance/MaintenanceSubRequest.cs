@@ -132,7 +132,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
             var dsdOptions = BuildOptions(dt4, "DSDID", "DSDName_A");
             var priorityOptions = BuildOptions(dt5, "PriorityID", "PriorityName_A");
 
-            string antiForgeryToken = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "";
             string currentHostName = HostName ?? Request.Host.Value;
 
             List<FieldConfig> BuildBaseFields(string actionType) => new()
@@ -141,7 +140,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
                 new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType", Type = "hidden", Value = actionType },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = antiForgeryToken }
             };
 
             var createFields = BuildBaseFields("CREATEMAINTENANCESUBREQUEST");

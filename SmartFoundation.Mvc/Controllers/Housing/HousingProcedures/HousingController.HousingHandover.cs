@@ -11,7 +11,7 @@ namespace SmartFoundation.Mvc.Controllers.Housing
 {
     public partial class HousingController : Controller
     {
-        public async Task<IActionResult> HousingHandover()
+        public async Task<IActionResult> HousingHandover([FromQuery(Name = "U")] string? LastActionTypeID_ = null)
         {
 
             if (!InitPageContext(out IActionResult? redirectResult))
@@ -22,7 +22,7 @@ namespace SmartFoundation.Mvc.Controllers.Housing
                 return RedirectToAction("Index", "Login", new { logout = 4 });
             }
 
-            string? LastActionTypeID_ = Request.Query["U"].FirstOrDefault();
+            //string? LastActionTypeID_ = Request.Query["U"].FirstOrDefault();
 
             LastActionTypeID_ = string.IsNullOrWhiteSpace(LastActionTypeID_) ? null : LastActionTypeID_.Trim();
 
@@ -307,7 +307,6 @@ namespace SmartFoundation.Mvc.Controllers.Housing
     new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
     new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
     new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
-    new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                 // selection context
               
     new FieldConfig { Name = rowIdField, Type = "hidden" },

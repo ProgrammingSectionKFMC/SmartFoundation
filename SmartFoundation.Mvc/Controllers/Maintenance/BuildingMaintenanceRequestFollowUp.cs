@@ -139,7 +139,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
             var reasonOptions = BuildOptions(dt4, "ReasonID", "ReasonName_A");
             var technicianOptions = BuildOptions(dt5, "usersID", "UserDisplayName");
 
-            string antiForgeryToken = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "";
             string currentHostName = HostName ?? Request.Host.Value;
 
             var assignFields = new List<FieldConfig>
@@ -148,7 +147,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
                 new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType", Type = "hidden", Value = "ASSIGNMAINTENANCETECHNICIAN" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = antiForgeryToken },
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "RequestID" },
                 new FieldConfig { Name = "p07", Label = "رقم الطلب", Type = "text", Readonly = true, ColCss = "6" },
@@ -163,7 +161,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
                 new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType", Type = "hidden", Value = "ADDINSPECTIONREPORT" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = antiForgeryToken },
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "RequestID" },
                 new FieldConfig { Name = "p07", Label = "رقم الطلب", Type = "text", Readonly = true, ColCss = "6" },
@@ -178,7 +175,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
                 new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType", Type = "hidden", Value = "STARTMAINTENANCEWORK" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = antiForgeryToken },
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "RequestID" },
                 new FieldConfig { Name = "p07", Label = "رقم الطلب", Type = "text", Readonly = true, ColCss = "6" },
@@ -192,7 +188,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
                 new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType", Type = "hidden", Value = "COMPLETEMAINTENANCEWORK" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = antiForgeryToken },
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "RequestID" },
                 new FieldConfig { Name = "p07", Label = "رقم الطلب", Type = "text", Readonly = true, ColCss = "6" },
@@ -206,7 +201,6 @@ namespace SmartFoundation.Mvc.Controllers.Maintenance
                 new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
                 new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                 new FieldConfig { Name = "ActionType", Type = "hidden", Value = "CLOSEMAINTENANCEREQUEST" },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = antiForgeryToken },
                 new FieldConfig { Name = rowIdField, Type = "hidden" },
                 new FieldConfig { Name = "p01", Type = "hidden", MirrorName = "RequestID" },
                 new FieldConfig { Name = "p07", Label = "رقم الطلب", Type = "text", Readonly = true, ColCss = "6" },

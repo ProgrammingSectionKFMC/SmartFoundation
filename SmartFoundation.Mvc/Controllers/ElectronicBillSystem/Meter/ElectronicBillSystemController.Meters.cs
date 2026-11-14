@@ -771,7 +771,6 @@ namespace SmartFoundation.Mvc.Controllers.ElectronicBillSystem
                     Required = true,
                     Placeholder = "وصف تفصيلي لنوع العداد"
                 },
-                   new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                new FieldConfig { Name = "ActionType", Type = "hidden", Value = "INSERTNEWMETERTYPE" },
                new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName },
@@ -947,7 +946,6 @@ namespace SmartFoundation.Mvc.Controllers.ElectronicBillSystem
                 },
                   
 
-               new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                new FieldConfig { Name = "ActionType", Type = "hidden", Value = "UPDATENEWMETERTYPE" },
                new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName },
@@ -1071,7 +1069,6 @@ namespace SmartFoundation.Mvc.Controllers.ElectronicBillSystem
                 },
 
 
-               new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                new FieldConfig { Name = "ActionType", Type = "hidden", Value = "DELETENEWMETERTYPE" },
                new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName },
@@ -1202,7 +1199,6 @@ namespace SmartFoundation.Mvc.Controllers.ElectronicBillSystem
                     Type = "hidden",  // Auto-filled from session
                     Value = IdaraId
                 },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                new FieldConfig { Name = "ActionType", Type = "hidden", Value = "INSERTNEWMETER" },
                new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName },
@@ -1333,7 +1329,6 @@ namespace SmartFoundation.Mvc.Controllers.ElectronicBillSystem
                     Type = "hidden",  // Auto-filled from session
                     Value = IdaraId
                 },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                new FieldConfig { Name = "ActionType", Type = "hidden", Value = "EDITNEWMETER" },
                new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName },
@@ -1468,7 +1463,6 @@ namespace SmartFoundation.Mvc.Controllers.ElectronicBillSystem
                     Type = "hidden",  // Auto-filled from session
                     Value = IdaraId
                 },
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                new FieldConfig { Name = "ActionType", Type = "hidden", Value = "DELETENEWMETER" },
                new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName },
@@ -1567,7 +1561,6 @@ namespace SmartFoundation.Mvc.Controllers.ElectronicBillSystem
                     MaxLength = 1000
                 },
 
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                new FieldConfig { Name = "ActionType", Type = "hidden", Value = "LINKMETERTOBUILDINGS" },
                new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName },
@@ -1671,7 +1664,6 @@ namespace SmartFoundation.Mvc.Controllers.ElectronicBillSystem
                     Readonly = true
                 },
 
-                new FieldConfig { Name = "__RequestVerificationToken", Type = "hidden", Value = (Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "") },
                new FieldConfig { Name = "ActionType", Type = "hidden", Value = "UNLINKMETERTOBUILDINGS" },
                new FieldConfig { Name = "pageName_", Type = "hidden", Value = PageName },
                new FieldConfig { Name = "redirectAction", Type = "hidden", Value = PageName },
