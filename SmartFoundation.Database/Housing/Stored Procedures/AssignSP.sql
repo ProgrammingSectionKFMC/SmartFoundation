@@ -37,21 +37,8 @@ BEGIN
 
     -- تحويلات رقمية آمنة
     DECLARE @IdaraID_INT INT = TRY_CONVERT(INT, NULLIF(@idaraID_FK, ''));
-    DECLARE @buildingDetailsNo NVARCHAR(200) = NULL;
-
-IF @Action IN
-(
-    N'ASSIGNHOUSE',
-    N'UPDATEASSIGNHOUSE',
-    N'CANCLEASSIGNHOUSE'
-)
-BEGIN
-    SELECT @buildingDetailsNo = bd.buildingDetailsNo
-    FROM Housing.BuildingDetails AS bd
-    WHERE bd.buildingDetailsID =
-          TRY_CONVERT(BIGINT, NULLIF(@buildingDetailsID, N''))
-      AND bd.IdaraId_FK = @IdaraID_INT;
-END;
+    DECLARE @buildingDetailsNo nvarchar(200) 
+    set @buildingDetailsNo = (select b.buildingDetailsNo from Housing.V_GetGeneralListForBuilding b where b.buildingDetailsID = @buildingDetailsID);
 
     BEGIN TRY
         -- Transaction-safe

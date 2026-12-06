@@ -1,9 +1,4 @@
-﻿
-
-
-
-
-CREATE   VIEW [Housing].[V_GetGeneralListForBuilding_20261113_203500] AS WITH EligibleBuildings AS (  SELECT bd.buildingDetailsID,bd.buildingDetailsNo,bd.buildingDetailsRooms,         bd.buildingLevelsCount,bd.buildingDetailsArea,bd.buildingDetailsCoordinates,         bd.buildingTypeID_FK,bt.buildingTypeName_A,         bd.buildingUtilityTypeID_FK,bu.buildingUtilityTypeName_A,         bd.militaryLocationID_FK,m.militaryLocationName_A,         mac.militaryAreaCityName_A,ma.militaryAreaName_A,         bd.buildingClassID_FK,bc.buildingClassName_A,         bd.buildingDetailsTel_1,bd.buildingDetailsTel_2,bd.buildingDetailsRemark,         bd.buildingDetailsStartDate,bd.buildingDetailsEndDate,bd.buildingDetailsActive,         bu.buildingUtilityIsRent,bd.IdaraId_FK AS BuildingIdaraID,         i.idaraLongName_A AS BuildingIdaraName,         bt.IdaraId_FK AS BuildingTypeIdaraID,         bu.IdaraId_FK AS BuildingUtilityTypeIdaraID,         m.IdaraId_FK AS MilitaryLocationIdaraID,         bc.IdaraId_FK AS BuildingClassIdaraID  FROM Housing.BuildingDetails bd  JOIN Housing.BuildingType bt ON bt.buildingTypeID=bd.buildingTypeID_FK  JOIN Housing.BuildingUtilityType bu ON bu.buildingUtilityTypeID=bd.buildingUtilityTypeID_FK  JOIN Housing.MilitaryLocation m ON m.militaryLocationID=bd.militaryLocationID_FK  JOIN Housing.MilitaryAreaCity mac ON mac.militaryAreaCityID=m.militaryAreaCityID_FK  JOIN Housing.MilitaryArea ma ON ma.militaryAreaID=mac.militaryAreaID_FK  JOIN Housing.BuildingClass bc ON bc.buildingClassID=bd.buildingClassID_FK  JOIN dbo.Idara i ON i.IdaraId=bd.IdaraId_FK  WHERE bd.buildingDetailsActive=1 AND bt.buildingTypeActive=1    AND bu.buildingUtilityTypeActive=1 AND m.militaryLocationActive=1    AND bc.buildingClassActive=1 AND mac.militaryAreaCityActive=1    AND ma.militaryAreaIsActive=1    AND bd.buildingDetailsStartDate IS NOT NULL    AND bu.buildingUtilityTypeStartDate IS NOT NULL    AND (bd.buildingDetailsEndDate IS NULL OR bd.buildingDetailsEndDate>GETDATE())    AND (bu.buildingUtilityTypeEndDate IS NULL OR bu.buildingUtilityTypeEndDate>GETDATE()) ),
+﻿CREATE   VIEW [Housing].[V_GetGeneralListForBuilding_Candidate_Operational_V6] AS WITH EligibleBuildings AS (  SELECT bd.buildingDetailsID,bd.buildingDetailsNo,bd.buildingDetailsRooms,         bd.buildingLevelsCount,bd.buildingDetailsArea,bd.buildingDetailsCoordinates,         bd.buildingTypeID_FK,bt.buildingTypeName_A,         bd.buildingUtilityTypeID_FK,bu.buildingUtilityTypeName_A,         bd.militaryLocationID_FK,m.militaryLocationName_A,         mac.militaryAreaCityName_A,ma.militaryAreaName_A,         bd.buildingClassID_FK,bc.buildingClassName_A,         bd.buildingDetailsTel_1,bd.buildingDetailsTel_2,bd.buildingDetailsRemark,         bd.buildingDetailsStartDate,bd.buildingDetailsEndDate,bd.buildingDetailsActive,         bu.buildingUtilityIsRent,bd.IdaraId_FK AS BuildingIdaraID,         i.idaraLongName_A AS BuildingIdaraName,         bt.IdaraId_FK AS BuildingTypeIdaraID,         bu.IdaraId_FK AS BuildingUtilityTypeIdaraID,         m.IdaraId_FK AS MilitaryLocationIdaraID,         bc.IdaraId_FK AS BuildingClassIdaraID  FROM Housing.BuildingDetails bd  JOIN Housing.BuildingType bt ON bt.buildingTypeID=bd.buildingTypeID_FK  JOIN Housing.BuildingUtilityType bu ON bu.buildingUtilityTypeID=bd.buildingUtilityTypeID_FK  JOIN Housing.MilitaryLocation m ON m.militaryLocationID=bd.militaryLocationID_FK  JOIN Housing.MilitaryAreaCity mac ON mac.militaryAreaCityID=m.militaryAreaCityID_FK  JOIN Housing.MilitaryArea ma ON ma.militaryAreaID=mac.militaryAreaID_FK  JOIN Housing.BuildingClass bc ON bc.buildingClassID=bd.buildingClassID_FK  JOIN dbo.Idara i ON i.IdaraId=bd.IdaraId_FK  WHERE bd.buildingDetailsActive=1 AND bt.buildingTypeActive=1    AND bu.buildingUtilityTypeActive=1 AND m.militaryLocationActive=1    AND bc.buildingClassActive=1 AND mac.militaryAreaCityActive=1    AND ma.militaryAreaIsActive=1    AND bd.buildingDetailsStartDate IS NOT NULL    AND bu.buildingUtilityTypeStartDate IS NOT NULL    AND (bd.buildingDetailsEndDate IS NULL OR bd.buildingDetailsEndDate>GETDATE())    AND (bu.buildingUtilityTypeEndDate IS NULL OR bu.buildingUtilityTypeEndDate>GETDATE()) ),
 /* V6: seek latest occupancy per eligible building, instead of globally ranking all actions.
    CROSS APPLY TOP(1) preserves the previous ROW_NUMBER tie breaker. */
 Housing2 AS
@@ -177,281 +172,108 @@ CurrentOperationalAllocation AS
  SELECT BuildingID,IdaraID,ActionID AS CurrentAllocationActionID
  FROM OperationalLeafRanked WHERE rn=1
 ),
-/* CANDIDATE V2 (2026-11-13): scope the waiting-tree calculation to roots
-   containing at least one active migrated 38/40 leaf.  Unlike the unsafe
-   direct-leaf shortcut, find the single CURRENT leaf per waiting root using
-   the same active-node and tie-breaking rules as V_WaitingList.
-   This code does not reference KFMC or V_WaitingList.  Benchmark and compare
-   with V1; not approved for production without full-result equality. */
-LegacyMigrationSeeds AS
-(
-    SELECT a.buildingActionID AS SeedID,
-           a.buildingActionID AS AncestorID,
-           a.buildingActionParentID AS ParentID
-    FROM Housing.BuildingAction a
-    WHERE a.buildingActionActive = 1
-      AND a.buildingActionTypeID_FK IN (38, 40)
-      AND a.buildingActionExtraText5 = N'MIGRATION_GENERATED'
-      AND a.buildingDetailsID_FK IS NOT NULL
-      AND a.residentInfoID_FK IS NOT NULL
-      AND NOT EXISTS
-      (
-          SELECT 1
-          FROM Housing.BuildingAction child
-          WHERE child.buildingActionParentID = a.buildingActionID
-            AND child.buildingActionActive = 1
-            AND child.buildingActionTypeID_FK <> 18
-      )
-
-    UNION ALL
-
-    SELECT s.SeedID,
-           parent.buildingActionID,
-           parent.buildingActionParentID
-    FROM LegacyMigrationSeeds s
-    JOIN Housing.BuildingAction parent
-      ON parent.buildingActionID = s.ParentID
-),
-LegacyCandidateRoots AS
-(
-    SELECT DISTINCT s.AncestorID AS RootID
-    FROM LegacyMigrationSeeds s
-    JOIN Housing.BuildingAction r
-      ON r.buildingActionID = s.AncestorID
-     AND r.buildingActionTypeID_FK IN (1, 7, 25)
-     AND r.buildingActionActive = 1
-    JOIN Housing.ResidentInfo ri
-      ON ri.residentInfoID = r.residentInfoID_FK
-     AND ri.residentInfoActive = 1
-),
-LegacyRootTree AS
-(
-    SELECT r.RootID,
-           a.buildingActionID AS ActionID,
-           CONVERT(int, 1) AS Lvl
-    FROM LegacyCandidateRoots r
-    JOIN Housing.BuildingAction a
-      ON a.buildingActionParentID = r.RootID
-     AND a.buildingActionActive = 1
-     AND a.buildingActionTypeID_FK <> 18
-
-    UNION ALL
-
-    SELECT t.RootID,
-           child.buildingActionID,
-           t.Lvl + 1
-    FROM LegacyRootTree t
-    JOIN Housing.BuildingAction child
-      ON child.buildingActionParentID = t.ActionID
-     AND child.buildingActionActive = 1
-     AND child.buildingActionTypeID_FK <> 18
-),
-LegacyCurrentLeaf AS
-(
-    SELECT t.RootID,
-           t.ActionID,
-           ROW_NUMBER() OVER
-           (
-               PARTITION BY t.RootID
-               ORDER BY
-                   CONVERT(date, COALESCE(a.buildingActionDate, a.entryDate)) DESC,
-                   a.entryDate DESC,
-                   t.Lvl DESC,
-                   t.ActionID DESC
-           ) AS rn
-    FROM LegacyRootTree t
-    JOIN Housing.BuildingAction a
-      ON a.buildingActionID = t.ActionID
-    WHERE NOT EXISTS
-    (
-        SELECT 1
-        FROM Housing.BuildingAction ch
-        WHERE ch.buildingActionParentID = t.ActionID
-          AND ch.buildingActionActive = 1
-          AND ch.buildingActionTypeID_FK <> 18
-    )
-),
-CurrentLegacyPendingAllocation AS
-(
-    SELECT a.buildingDetailsID_FK AS BuildingID,
-           r.IdaraId_FK AS IdaraID,
-           a.buildingActionID AS CurrentAllocationActionID,
-           ROW_NUMBER() OVER
-           (
-               PARTITION BY a.buildingDetailsID_FK, r.IdaraId_FK
-               ORDER BY a.entryDate DESC, a.buildingActionID DESC
-           ) AS rn
-    FROM LegacyCurrentLeaf l
-    JOIN Housing.BuildingAction a
-      ON a.buildingActionID = l.ActionID
-    JOIN Housing.BuildingAction r
-      ON r.buildingActionID = l.RootID
-    WHERE l.rn = 1
-      AND a.buildingActionActive = 1
-      AND a.buildingActionTypeID_FK IN (38, 40)
-      AND a.buildingActionExtraText5 = N'MIGRATION_GENERATED'
-      AND a.buildingDetailsID_FK IS NOT NULL
-      AND a.IdaraId_FK = r.IdaraId_FK
-      AND a.residentInfoID_FK = r.residentInfoID_FK
-),
 Decision AS (  SELECT b.buildingDetailsID AS BuildingID,b.BuildingIdaraID AS IdaraID,         CASE           WHEN f.HitDepthLimit=1 THEN NULL           WHEN p.Action24ID IS NOT NULL            AND (f.HFinalID IS NULL OR p.Entry24>f.HFinalEntry)            AND (o.OpID IS NULL OR o.OpEntry<p.Entry24)            AND NOT EXISTS            (              SELECT 1 FROM Housing.BuildingAction ex              WHERE ex.buildingDetailsID_FK=p.BuildingID AND ex.IdaraId_FK=p.IdaraID                AND ex.residentInfoID_FK=p.Resident24ID AND ex.buildingActionActive=1 AND ex.buildingActionTypeID_FK IN (3,57,58)                AND ex.entryDate>p.Entry24            ) THEN p.Action24ID           WHEN f.HFinalID IS NOT NULL AND o.OpID IS NOT NULL            AND o.OpEntry=f.HFinalEntry THEN NULL           WHEN f.HFinalID IS NOT NULL AND o.OpID IS NOT NULL            AND f.HFinalType IN (2,24,54,59,60)            AND o.OpEntry>h.H2Entry THEN NULL           WHEN f.HFinalID IS NOT NULL AND o.OpID IS NOT NULL            AND f.HFinalType IN (3,57,58)            AND o.OpEntry>h.H2Entry AND o.OpEntry<f.HFinalEntry THEN NULL           WHEN f.HFinalID IS NOT NULL AND f.HFinalType IN (3,57,58)            AND o.OpID IS NOT NULL AND o.OpEntry>=h.H2Entry THEN o.OpID           WHEN f.HFinalID IS NOT NULL AND f.HFinalType IN (2,24,54,59,60)            AND (o.OpID IS NULL OR o.OpEntry<h.H2Entry) THEN f.HFinalID           WHEN f.HFinalID IS NULL AND o.OpID IS NOT NULL THEN o.OpID           WHEN f.HFinalID IS NOT NULL AND f.HFinalType IN (3,57,58)            AND (o.OpID IS NULL OR o.OpEntry<h.H2Entry) THEN f.HFinalID           ELSE NULL         END AS EffectiveActionID,         CASE WHEN f.HitDepthLimit=1 THEN 'REVIEW_DEPTH'           WHEN p.Action24ID IS NOT NULL            AND (f.HFinalID IS NULL OR p.Entry24>f.HFinalEntry)            AND (o.OpID IS NULL OR o.OpEntry<p.Entry24)            AND NOT EXISTS            (SELECT 1 FROM Housing.BuildingAction ex WHERE ex.buildingDetailsID_FK=p.BuildingID              AND ex.IdaraId_FK=p.IdaraID AND ex.residentInfoID_FK=p.Resident24ID AND ex.buildingActionActive=1              AND ex.buildingActionTypeID_FK IN (3,57,58) AND ex.entryDate>p.Entry24)           THEN 'GRACE_24'           WHEN f.HFinalID IS NOT NULL AND o.OpID IS NOT NULL            AND o.OpEntry=f.HFinalEntry THEN 'REVIEW_TIE'           WHEN f.HFinalID IS NOT NULL AND o.OpID IS NOT NULL            AND f.HFinalType IN (2,24,54,59,60) AND o.OpEntry>h.H2Entry            THEN 'REVIEW_OCCUPANCY_OPERATION'           WHEN f.HFinalID IS NOT NULL AND o.OpID IS NOT NULL            AND f.HFinalType IN (3,57,58) AND o.OpEntry>h.H2Entry            AND o.OpEntry<f.HFinalEntry THEN 'REVIEW_EXIT_OPERATION'           WHEN f.HFinalID IS NOT NULL AND f.HFinalType IN (3,57,58)            AND o.OpID IS NOT NULL AND o.OpEntry>=h.H2Entry THEN 'OPERATION_AFTER_EXIT'           WHEN f.HFinalID IS NOT NULL AND f.HFinalType IN (2,24,54,59,60)            AND (o.OpID IS NULL OR o.OpEntry<h.H2Entry) THEN 'OCCUPIED'           WHEN f.HFinalID IS NULL AND o.OpID IS NOT NULL THEN 'OPERATION'           WHEN f.HFinalID IS NOT NULL AND f.HFinalType IN (3,57,58)            AND (o.OpID IS NULL OR o.OpEntry<h.H2Entry) THEN 'EXIT'           WHEN NOT EXISTS(SELECT 1 FROM Housing.BuildingAction aa WHERE aa.buildingDetailsID_FK=b.buildingDetailsID AND aa.IdaraId_FK=b.BuildingIdaraID AND aa.buildingActionActive=1) THEN 'NO_ACTION'           ELSE 'REVIEW_UNRESOLVED' END AS DecisionClass  FROM EligibleBuildings b  LEFT JOIN Housing2 h ON h.BuildingID=b.buildingDetailsID AND h.IdaraID=b.BuildingIdaraID  LEFT JOIN HousingFinal f ON f.BuildingID=b.buildingDetailsID AND f.IdaraID=b.BuildingIdaraID  LEFT JOIN LastOp o ON o.BuildingID=b.buildingDetailsID AND o.IdaraID=b.BuildingIdaraID  LEFT JOIN LastGrace p ON p.BuildingID=b.buildingDetailsID AND p.IdaraID=b.BuildingIdaraID ) SELECT b.buildingDetailsID,b.buildingDetailsNo,b.buildingDetailsRooms,b.buildingLevelsCount,        b.buildingDetailsArea,b.buildingDetailsCoordinates,b.buildingTypeID_FK,        b.buildingTypeName_A,b.buildingUtilityTypeID_FK,b.buildingUtilityTypeName_A,        b.militaryLocationID_FK,b.militaryLocationName_A,b.militaryAreaCityName_A,        b.militaryAreaName_A,b.buildingClassID_FK,b.buildingClassName_A,        b.buildingDetailsTel_1,b.buildingDetailsTel_2,b.buildingDetailsRemark,        b.buildingDetailsStartDate,b.buildingDetailsEndDate,b.buildingDetailsActive,        b.buildingUtilityIsRent,b.BuildingIdaraID,b.BuildingIdaraName,b.BuildingTypeIdaraID,        b.BuildingUtilityTypeIdaraID,b.MilitaryLocationIdaraID,b.BuildingClassIdaraID,        ea.buildingActionID AS LastActionID,        ea.buildingActionTypeID_FK AS LastActionTypeID,        bat.buildingActionTypeName_A AS LastActionTypeName,        bat.buildingActionTypeBuildingAlias AS LastActionTypeBuildingAlias,        ea.entryDate AS LastActionEntryDate,        ea.buildingActionNote AS LastActionNote FROM EligibleBuildings b JOIN Decision d ON d.BuildingID=b.buildingDetailsID AND d.IdaraID=b.BuildingIdaraID /* Fallback is self-contained: never reference the production view (no circular dependency).    The 3/58 guard and the scoped 47->2 adjustment are identical to the    existing production definition. Fallback is needed ONLY for unresolved    candidate decisions. A real house with no action still returns NULL. */ OUTER APPLY (     SELECT TOP (1) a.buildingActionID,a.buildingActionTypeID_FK,            a.buildingActionParentID,a.residentInfoID_FK,a.entryDate     FROM Housing.BuildingAction a     WHERE d.EffectiveActionID IS NULL       AND a.buildingDetailsID_FK=b.buildingDetailsID       AND a.buildingActionActive=1       AND NOT       (         a.buildingActionTypeID_FK IN (3,58)         AND EXISTS         (             SELECT 1             FROM Housing.fn_BuildingAction_ChainToRoot(a.buildingActionID) ancestor             JOIN Housing.BuildingAction s57               ON s57.buildingActionID=ancestor.buildingActionID              AND s57.buildingActionTypeID_FK=57              AND s57.buildingActionActive=1              AND s57.buildingDetailsID_FK=b.buildingDetailsID              AND s57.IdaraId_FK=b.BuildingIdaraID             JOIN Housing.BuildingAction opRoot               ON opRoot.buildingDetailsID_FK=b.buildingDetailsID              AND opRoot.IdaraId_FK=b.BuildingIdaraID              AND opRoot.buildingActionActive=1              AND opRoot.buildingActionParentID IS NULL              AND opRoot.residentInfoID_FK IS NULL              AND opRoot.buildingActionTypeID_FK IN (4,5,62)              AND opRoot.buildingActionID>s57.buildingActionID              AND opRoot.buildingActionID<a.buildingActionID         )       )     ORDER BY a.buildingActionID DESC ) fbRaw OUTER APPLY (     SELECT TOP (1) a.buildingActionID,a.residentInfoID_FK     FROM Housing.BuildingAction a     WHERE d.EffectiveActionID IS NULL       AND fbRaw.buildingActionTypeID_FK=47       AND a.buildingActionParentID=fbRaw.buildingActionID       AND a.buildingActionTypeID_FK=2 AND a.buildingActionActive=1       AND a.buildingDetailsID_FK=b.buildingDetailsID       AND a.IdaraId_FK=b.BuildingIdaraID       AND a.residentInfoID_FK=fbRaw.residentInfoID_FK     ORDER BY a.buildingActionID DESC ) fbHousing2 OUTER APPLY (     SELECT TOP (1) a.buildingActionID,a.buildingActionTypeID_FK,a.entryDate     FROM Housing.BuildingAction a     WHERE d.EffectiveActionID IS NULL       AND fbHousing2.buildingActionID IS NOT NULL       AND a.buildingActionParentID=fbHousing2.buildingActionID       AND a.buildingActionTypeID_FK IN (3,24,57)       AND a.buildingActionActive=1       AND a.buildingDetailsID_FK=b.buildingDetailsID       AND a.IdaraId_FK=b.BuildingIdaraID       AND a.residentInfoID_FK=fbHousing2.residentInfoID_FK     ORDER BY CASE a.buildingActionTypeID_FK WHEN 3 THEN 1 WHEN 57 THEN 2 WHEN 24 THEN 3 ELSE 4 END,              a.buildingActionID DESC ) fbExit OUTER APPLY (     SELECT TOP (1) r.buildingActionID     FROM Housing.BuildingAction r     WHERE d.EffectiveActionID IS NULL       AND fbExit.buildingActionTypeID_FK IN (3,57)       AND r.buildingDetailsID_FK=b.buildingDetailsID       AND r.IdaraId_FK=b.BuildingIdaraID AND r.buildingActionActive=1       AND r.buildingActionParentID IS NULL AND r.residentInfoID_FK IS NULL       AND r.buildingActionTypeID_FK IN (4,5,62)       AND r.entryDate>fbExit.entryDate       AND NOT EXISTS       (           SELECT 1 FROM Housing.BuildingAction child           WHERE child.buildingActionParentID=r.buildingActionID             AND child.buildingActionActive=1             AND child.buildingDetailsID_FK=b.buildingDetailsID             AND child.IdaraId_FK=b.BuildingIdaraID       )     ORDER BY r.entryDate DESC,r.buildingActionID DESC ) fbOp LEFT JOIN CurrentOperationalAllocation coa
    ON coa.BuildingID=b.buildingDetailsID
   AND coa.IdaraID=b.BuildingIdaraID
-LEFT JOIN CurrentLegacyPendingAllocation cla
-   ON cla.BuildingID=b.buildingDetailsID
-  AND cla.IdaraID=b.BuildingIdaraID
-  AND cla.rn=1
 LEFT JOIN LastOp lastHouseOp
    ON lastHouseOp.BuildingID=b.buildingDetailsID
   AND lastHouseOp.IdaraID=b.BuildingIdaraID
-/* Release gate for verified outcomes 39/42/43/44.
-   Only when unresolved, with no current operational or migrated pending allocation,
-   and the prior resident-independent operation is readiness type 5.
-   Validate all changed rows and benchmark before replacing the production view. */
+/* Release only a recorded operational allocation cancellation (42).
+   Do not release merely because an action is type 42: verify the precise
+   allocation/outcome link and that a ready (5) operational action predated
+   this allocation. The old action 42 remains stored on the resident chain. */
 OUTER APPLY
 (
-    SELECT lastHouseOp.OpID AS ReleasedToActionID
+    SELECT TOP (1) lastHouseOp.OpID AS ReleasedToActionID
+    FROM Housing.AssignPeriodAllocation releaseAllocation
+    INNER JOIN Housing.AssignPeriodMember releaseMember
+        ON releaseMember.AssignPeriodMemberID = releaseAllocation.AssignPeriodMemberID_FK
+    INNER JOIN Housing.BuildingAction allocationAction
+        ON allocationAction.buildingActionID = releaseAllocation.AllocationActionID_FK
     WHERE d.EffectiveActionID IS NULL
       AND coa.CurrentAllocationActionID IS NULL
-      AND cla.CurrentAllocationActionID IS NULL
+      AND fbRaw.buildingActionTypeID_FK = 42
+      AND releaseAllocation.OutcomeActionID_FK = fbRaw.buildingActionID
+      AND releaseMember.DataOrigin = N'OPERATIONAL'
+      AND allocationAction.buildingActionTypeID_FK IN (38,40)
+      AND allocationAction.buildingActionActive = 1
+      AND allocationAction.buildingDetailsID_FK = b.buildingDetailsID
+      AND allocationAction.IdaraId_FK = b.BuildingIdaraID
+      AND allocationAction.residentInfoID_FK = releaseMember.ResidentInfoID_FK
+      AND fbRaw.residentInfoID_FK = allocationAction.residentInfoID_FK
       AND lastHouseOp.OpID IS NOT NULL
       AND lastHouseOp.OpType = 5
-      AND
-      (
-          /* Outcome 39: documented FIRST rejection of a current operational offer. */
-          (
-              fbRaw.buildingActionTypeID_FK = 39
-              AND EXISTS
-              (
-                  SELECT 1
-                  FROM Housing.AssignPeriodAllocation ra
-                  JOIN Housing.AssignPeriodMember rm
-                    ON rm.AssignPeriodMemberID = ra.AssignPeriodMemberID_FK
-                   AND rm.DataOrigin = N'OPERATIONAL'
-                  JOIN Housing.BuildingAction original38
-                    ON original38.buildingActionID = ra.AllocationActionID_FK
-                   AND original38.buildingActionTypeID_FK = 38
-                   AND original38.buildingActionActive = 1
-                   AND original38.buildingDetailsID_FK = b.buildingDetailsID
-                   AND original38.IdaraId_FK = b.BuildingIdaraID
-                   AND original38.residentInfoID_FK = rm.ResidentInfoID_FK
-                  LEFT JOIN Housing.BuildingAction confirmed38
-                    ON confirmed38.buildingActionID = ra.ConfirmationActionID_FK
-                   AND confirmed38.buildingActionActive = 1
-                   AND confirmed38.buildingActionTypeID_FK = 38
-                   AND confirmed38.residentInfoID_FK = original38.residentInfoID_FK
-                   AND confirmed38.buildingDetailsID_FK = b.buildingDetailsID
-                   AND confirmed38.IdaraId_FK = b.BuildingIdaraID
-                  WHERE ra.OutcomeActionID_FK = fbRaw.buildingActionID
-                    AND fbRaw.residentInfoID_FK = rm.ResidentInfoID_FK
-                    AND
-                    (
-                        fbRaw.buildingActionParentID = original38.buildingActionID
-                        OR fbRaw.buildingActionParentID = confirmed38.buildingActionID
-                    )
-                    AND lastHouseOp.OpEntry < original38.entryDate
-                    AND fbRaw.entryDate >= original38.entryDate
-              )
-          )
-          OR
-          /* Outcome 42: documented cancellation, same building and resident. */
-          (
-              fbRaw.buildingActionTypeID_FK = 42
-              AND EXISTS
-              (
-                  SELECT 1
-                  FROM Housing.AssignPeriodAllocation releaseAllocation
-                  INNER JOIN Housing.AssignPeriodMember releaseMember
-                      ON releaseMember.AssignPeriodMemberID = releaseAllocation.AssignPeriodMemberID_FK
-                  INNER JOIN Housing.BuildingAction allocationAction
-                      ON allocationAction.buildingActionID = releaseAllocation.AllocationActionID_FK
-                  WHERE releaseAllocation.OutcomeActionID_FK = fbRaw.buildingActionID
-                    AND releaseMember.DataOrigin = N'OPERATIONAL'
-                    AND allocationAction.buildingActionTypeID_FK IN (38,40)
-                    AND allocationAction.buildingActionActive = 1
-                    AND allocationAction.buildingDetailsID_FK = b.buildingDetailsID
-                    AND allocationAction.IdaraId_FK = b.BuildingIdaraID
-                    AND allocationAction.residentInfoID_FK = releaseMember.ResidentInfoID_FK
-                    AND fbRaw.residentInfoID_FK = allocationAction.residentInfoID_FK
-                    AND lastHouseOp.OpEntry < allocationAction.entryDate
-                    AND fbRaw.entryDate >= allocationAction.entryDate
-              )
-          )
-          OR
-          /* Outcome 43: documented reassignment to a DIFFERENT building. */
-          (
-              fbRaw.buildingActionTypeID_FK = 43
-              AND EXISTS
-              (
-                  SELECT 1
-                  FROM Housing.BuildingAction originalAllocation
-                  JOIN Housing.AssignPeriodAllocation recordedAllocation
-                      ON recordedAllocation.AllocationActionID_FK = originalAllocation.buildingActionID
-                  JOIN Housing.AssignPeriodMember recordedMember
-                      ON recordedMember.AssignPeriodMemberID = recordedAllocation.AssignPeriodMemberID_FK
-                     AND recordedMember.DataOrigin = N'OPERATIONAL'
-                     AND recordedMember.ResidentInfoID_FK = originalAllocation.residentInfoID_FK
-                  JOIN Housing.BuildingAction reassignedAllocation
-                      ON reassignedAllocation.buildingActionParentID = fbRaw.buildingActionID
-                     AND reassignedAllocation.buildingActionActive = 1
-                     AND reassignedAllocation.buildingActionTypeID_FK IN (38,40)
-                     AND reassignedAllocation.residentInfoID_FK = fbRaw.residentInfoID_FK
-                     AND reassignedAllocation.IdaraId_FK = b.BuildingIdaraID
-                     AND reassignedAllocation.buildingDetailsID_FK IS NOT NULL
-                     AND reassignedAllocation.buildingDetailsID_FK <> b.buildingDetailsID
-                     AND reassignedAllocation.entryDate >= fbRaw.entryDate
-                  WHERE fbRaw.buildingActionParentID = originalAllocation.buildingActionID
-                    AND fbRaw.residentInfoID_FK = originalAllocation.residentInfoID_FK
-                    AND fbRaw.entryDate >= originalAllocation.entryDate
-                    AND originalAllocation.buildingActionActive = 1
-                    AND originalAllocation.buildingActionTypeID_FK IN (38,40)
-                    AND originalAllocation.buildingDetailsID_FK = b.buildingDetailsID
-                    AND originalAllocation.IdaraId_FK = b.BuildingIdaraID
-                    AND lastHouseOp.OpEntry < originalAllocation.entryDate
-              )
-          )
-          OR
-          /* Outcome 44: recorded exclusion of the SAME operational allocation. */
-          (
-              fbRaw.buildingActionTypeID_FK = 44
-              AND EXISTS
-              (
-                  SELECT 1
-                  FROM Housing.AssignPeriodAllocation cancelledAllocation
-                  JOIN Housing.AssignPeriodMember cancelledMember
-                      ON cancelledMember.AssignPeriodMemberID = cancelledAllocation.AssignPeriodMemberID_FK
-                     AND cancelledMember.DataOrigin = N'OPERATIONAL'
-                  JOIN Housing.BuildingAction allocationAction
-                      ON allocationAction.buildingActionID = cancelledAllocation.AllocationActionID_FK
-                  WHERE cancelledAllocation.OutcomeActionID_FK = fbRaw.buildingActionID
-                    AND fbRaw.buildingActionParentID = allocationAction.buildingActionID
-                    AND fbRaw.residentInfoID_FK = allocationAction.residentInfoID_FK
-                    AND cancelledMember.ResidentInfoID_FK = allocationAction.residentInfoID_FK
-                    AND allocationAction.buildingActionTypeID_FK IN (38,40)
-                    AND allocationAction.buildingActionActive = 1
-                    AND allocationAction.buildingDetailsID_FK = b.buildingDetailsID
-                    AND allocationAction.IdaraId_FK = b.BuildingIdaraID
-                    AND fbRaw.entryDate >= allocationAction.entryDate
-                    AND lastHouseOp.OpEntry < allocationAction.entryDate
-              )
-          )
-      )
-) releasedAllocation
+      AND lastHouseOp.OpEntry < allocationAction.entryDate
+      AND fbRaw.entryDate >= allocationAction.entryDate
+) releasedCancellation
+/* V4: release the OLD building only after a documented OPERATIONAL
+   reassignment (43) to a different building. The new building retains
+   its own 38/40 allocation. No broad exclusion of action type 43. */
+OUTER APPLY
+(
+    SELECT TOP (1) lastHouseOp.OpID AS ReleasedToActionID
+    FROM Housing.BuildingAction originalAllocation
+    JOIN Housing.AssignPeriodAllocation recordedAllocation
+      ON recordedAllocation.AllocationActionID_FK = originalAllocation.buildingActionID
+    JOIN Housing.AssignPeriodMember recordedMember
+      ON recordedMember.AssignPeriodMemberID = recordedAllocation.AssignPeriodMemberID_FK
+     AND recordedMember.DataOrigin = N'OPERATIONAL'
+     AND recordedMember.ResidentInfoID_FK = originalAllocation.residentInfoID_FK
+    JOIN Housing.BuildingAction reassignedAllocation
+      ON reassignedAllocation.buildingActionParentID = fbRaw.buildingActionID
+     AND reassignedAllocation.buildingActionActive = 1
+     AND reassignedAllocation.buildingActionTypeID_FK IN (38,40)
+     AND reassignedAllocation.residentInfoID_FK = fbRaw.residentInfoID_FK
+     AND reassignedAllocation.IdaraId_FK = b.BuildingIdaraID
+     AND reassignedAllocation.buildingDetailsID_FK IS NOT NULL
+     AND reassignedAllocation.buildingDetailsID_FK <> b.buildingDetailsID
+     AND reassignedAllocation.entryDate >= fbRaw.entryDate
+    WHERE d.EffectiveActionID IS NULL
+      AND coa.CurrentAllocationActionID IS NULL
+      AND fbRaw.buildingActionTypeID_FK = 43
+      AND fbRaw.buildingActionParentID = originalAllocation.buildingActionID
+      AND fbRaw.residentInfoID_FK = originalAllocation.residentInfoID_FK
+      AND fbRaw.entryDate >= originalAllocation.entryDate
+      AND originalAllocation.buildingActionActive = 1
+      AND originalAllocation.buildingActionTypeID_FK IN (38,40)
+      AND originalAllocation.buildingDetailsID_FK = b.buildingDetailsID
+      AND originalAllocation.IdaraId_FK = b.BuildingIdaraID
+      AND lastHouseOp.OpID IS NOT NULL
+      AND lastHouseOp.OpType = 5
+      AND lastHouseOp.OpEntry < originalAllocation.entryDate
+) releasedReassignment
+/* V5: cancel allocation (44). Preserve the historical 44 action, but
+   release its building only if 44 is the documented outcome of the SAME
+   operational allocation, after its readiness 5 and with no open allocation.
+   Subsequent waiting action without a building does not affect this result. */
+OUTER APPLY
+(
+    SELECT TOP (1) lastHouseOp.OpID AS ReleasedToActionID
+    FROM Housing.AssignPeriodAllocation cancelledAllocation
+    JOIN Housing.AssignPeriodMember cancelledMember
+      ON cancelledMember.AssignPeriodMemberID = cancelledAllocation.AssignPeriodMemberID_FK
+     AND cancelledMember.DataOrigin = N'OPERATIONAL'
+    JOIN Housing.BuildingAction allocationAction
+      ON allocationAction.buildingActionID = cancelledAllocation.AllocationActionID_FK
+    WHERE d.EffectiveActionID IS NULL
+      AND coa.CurrentAllocationActionID IS NULL
+      AND fbRaw.buildingActionTypeID_FK = 44
+      AND cancelledAllocation.OutcomeActionID_FK = fbRaw.buildingActionID
+      AND fbRaw.buildingActionParentID = allocationAction.buildingActionID
+      AND fbRaw.residentInfoID_FK = allocationAction.residentInfoID_FK
+      AND cancelledMember.ResidentInfoID_FK = allocationAction.residentInfoID_FK
+      AND allocationAction.buildingActionTypeID_FK IN (38,40)
+      AND allocationAction.buildingActionActive = 1
+      AND allocationAction.buildingDetailsID_FK = b.buildingDetailsID
+      AND allocationAction.IdaraId_FK = b.BuildingIdaraID
+      AND fbRaw.entryDate >= allocationAction.entryDate
+      AND lastHouseOp.OpID IS NOT NULL
+      AND lastHouseOp.OpType = 5
+      AND lastHouseOp.OpEntry < allocationAction.entryDate
+) releasedExclusion
 LEFT JOIN Housing.BuildingAction ea ON ea.buildingActionID=COALESCE
-     (coa.CurrentAllocationActionID,
-      CASE
-          /* Override only false readiness / rejected-offer fallback.
-             Do not mask an occupied or other operational state. */
-          WHEN cla.CurrentAllocationActionID IS NOT NULL
-           AND
-           (
-               (d.EffectiveActionID = lastHouseOp.OpID AND lastHouseOp.OpType = 5)
-               OR
-               (d.EffectiveActionID IS NULL
-                AND fbRaw.buildingActionTypeID_FK IN (5,39,41,42,43,44))
-           )
-          THEN cla.CurrentAllocationActionID
-      END,
-      d.EffectiveActionID,fbOp.buildingActionID,
+     (coa.CurrentAllocationActionID,d.EffectiveActionID,fbOp.buildingActionID,
       fbExit.buildingActionID,fbHousing2.buildingActionID,
-      releasedAllocation.ReleasedToActionID,fbRaw.buildingActionID) LEFT JOIN Housing.BuildingActionType bat ON bat.buildingActionTypeID=ea.buildingActionTypeID_FK;
+      releasedCancellation.ReleasedToActionID,
+      releasedReassignment.ReleasedToActionID,
+      releasedExclusion.ReleasedToActionID,fbRaw.buildingActionID) LEFT JOIN Housing.BuildingActionType bat ON bat.buildingActionTypeID=ea.buildingActionTypeID_FK;

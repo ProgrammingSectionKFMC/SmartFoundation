@@ -1,4 +1,4 @@
-CREATE   PROCEDURE [MoveData].[usp_ValidateMigration]
+﻿CREATE   PROCEDURE [MoveData].[usp_ValidateMigration]
     @IdaraId bigint = 1,
     @CutoverDate date = NULL,
     @WaterMonthlyAmount decimal(18,2) = 8.25
@@ -23,7 +23,338 @@ BEGIN
         Result varchar(30) NOT NULL,
         Notes nvarchar(1000) NULL
     );
-    DECLARE @RentChargeStartDate date = CONVERT(date, '20171001', 112);
+    
+
+    /* ===============================================
+       BuildingSpace migration validation
+       KFMC -> DATACORE
+       Preserve all 17 columns.
+       =============================================== */
+
+    DECLARE @BSpSourceCount BIGINT;
+    DECLARE @BSpTargetCount BIGINT;
+    DECLARE @BSpSourceBuildings BIGINT;
+    DECLARE @BSpTargetBuildings BIGINT;
+    DECLARE @BSpMissing BIGINT;
+    DECLARE @BSpExtra BIGINT;
+    DECLARE @BSpDifferent BIGINT;
+    DECLARE @BSpDuplicates BIGINT;
+    DECLARE @BSpOrphans BIGINT;
+
+    ---------------------------------------------------
+    -- A. إجمالي الفراغات
+    ---------------------------------------------------
+
+    SELECT
+        @BSpSourceCount = COUNT_BIG(*),
+        @BSpSourceBuildings =
+            COUNT_BIG(DISTINCT BuildingDetailsID_FK)
+    FROM KFMC.Housing.BuildingSpace;
+
+    SELECT
+        @BSpTargetCount = COUNT_BIG(*),
+        @BSpTargetBuildings =
+            COUNT_BIG(DISTINCT BuildingDetailsID_FK)
+    FROM Housing.BuildingSpace;
+
+    INSERT @Checks
+    (
+        Category,
+        CheckName,
+        ExpectedValue,
+        ActualValue,
+        Difference,
+        Result,
+        Notes
+    )
+    VALUES
+    (
+        N'BuildingSpace',
+        N'BuildingSpace total rows',
+        @BSpSourceCount,
+        @BSpTargetCount,
+        @BSpTargetCount - @BSpSourceCount,
+        CASE
+            WHEN @BSpSourceCount = @BSpTargetCount
+                THEN 'PASS'
+            ELSE 'FAIL'
+        END,
+        N'Dynamic source and target row counts.'
+    ),
+    (
+        N'BuildingSpace',
+        N'Buildings with spaces',
+        @BSpSourceBuildings,
+        @BSpTargetBuildings,
+        @BSpTargetBuildings - @BSpSourceBuildings,
+        CASE
+            WHEN @BSpSourceBuildings = @BSpTargetBuildings
+                THEN 'PASS'
+            ELSE 'FAIL'
+        END,
+        N'Distinct buildings associated with spaces.'
+    );
+
+    ---------------------------------------------------
+    -- B. الفراغات المفقودة
+    ---------------------------------------------------
+
+    SELECT @BSpMissing = COUNT_BIG(*)
+    FROM KFMC.Housing.BuildingSpace s
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM Housing.BuildingSpace t
+        WHERE t.BuildingSpaceID = s.BuildingSpaceID
+    );
+
+    ---------------------------------------------------
+    -- C. الفراغات الزائدة
+    ---------------------------------------------------
+
+    SELECT @BSpExtra = COUNT_BIG(*)
+    FROM Housing.BuildingSpace t
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM KFMC.Housing.BuildingSpace s
+        WHERE s.BuildingSpaceID = t.BuildingSpaceID
+    );
+
+    ---------------------------------------------------
+    -- D. مطابقة جميع الأعمدة
+    ---------------------------------------------------
+
+    SELECT @BSpDifferent = COUNT_BIG(*)
+
+    FROM KFMC.Housing.BuildingSpace s
+
+    INNER JOIN Housing.BuildingSpace t
+        ON t.BuildingSpaceID = s.BuildingSpaceID
+
+    WHERE EXISTS
+    (
+        SELECT
+            s.BuildingSpaceID,
+            s.BuildingDetailsID_FK,
+            s.BuildingSpaceTypeID_FK,
+            s.BuildingSpaceSequence,
+
+            CONVERT(varbinary(max),
+                    s.BuildingSpaceName),
+
+            s.BuildingSpaceStartDate,
+            s.BuildingSpaceEndDate,
+            s.BuildingSpaceActive,
+
+            CONVERT(varbinary(max),
+                    s.BuildingSpaceRemark),
+
+            s.entryDate,
+
+            CONVERT(varbinary(max), s.entryData),
+            CONVERT(varbinary(max), s.hostName),
+            CONVERT(varbinary(max), s.CanceledBy),
+
+            s.CanceledDate,
+            s.BuildingSpaceLength,
+            s.BuildingSpaceWidth,
+            s.BuildingSpaceArea
+
+        EXCEPT
+
+        SELECT
+            t.BuildingSpaceID,
+            t.BuildingDetailsID_FK,
+            t.BuildingSpaceTypeID_FK,
+            t.BuildingSpaceSequence,
+
+            CONVERT(varbinary(max),
+                    t.BuildingSpaceName),
+
+            t.BuildingSpaceStartDate,
+            t.BuildingSpaceEndDate,
+            t.BuildingSpaceActive,
+
+            CONVERT(varbinary(max),
+                    t.BuildingSpaceRemark),
+
+            t.entryDate,
+
+            CONVERT(varbinary(max), t.entryData),
+            CONVERT(varbinary(max), t.hostName),
+            CONVERT(varbinary(max), t.CanceledBy),
+
+            t.CanceledDate,
+            t.BuildingSpaceLength,
+            t.BuildingSpaceWidth,
+            t.BuildingSpaceArea
+    );
+
+    ---------------------------------------------------
+    -- E. اكتشاف التكرارات
+    ---------------------------------------------------
+
+    SELECT @BSpDuplicates = COUNT_BIG(*)
+    FROM
+    (
+        SELECT
+            BuildingDetailsID_FK,
+            BuildingSpaceTypeID_FK,
+            BuildingSpaceSequence
+
+        FROM Housing.BuildingSpace
+
+        GROUP BY
+            BuildingDetailsID_FK,
+            BuildingSpaceTypeID_FK,
+            BuildingSpaceSequence
+
+        HAVING COUNT_BIG(*) > 1
+
+    ) DuplicateGroups;
+
+    ---------------------------------------------------
+    -- F. التحقق من الارتباطات
+    ---------------------------------------------------
+
+    SELECT @BSpOrphans = COUNT_BIG(*)
+
+    FROM Housing.BuildingSpace s
+
+    LEFT JOIN Housing.BuildingDetails b
+        ON b.buildingDetailsID =
+           s.BuildingDetailsID_FK
+
+    LEFT JOIN Housing.BuildingSpaceType t
+        ON t.BuildingSpaceTypeID =
+           s.BuildingSpaceTypeID_FK
+
+    WHERE b.buildingDetailsID IS NULL
+
+       OR t.BuildingSpaceTypeID IS NULL
+
+       OR NOT EXISTS
+       (
+           SELECT 1
+           FROM KFMC.Housing.BuildingSpaceType st
+
+           WHERE st.BuildingSpaceTypeID =
+                 s.BuildingSpaceTypeID_FK
+
+             AND NOT EXISTS
+             (
+                 SELECT
+                     CONVERT(varbinary(max),
+                         st.BuildingSpaceTypeCode),
+                     CONVERT(varbinary(max),
+                         st.BuildingSpaceTypeName_A),
+                     st.BuildingSpaceTypeActive
+
+                 EXCEPT
+
+                 SELECT
+                     CONVERT(varbinary(max),
+                         t.BuildingSpaceTypeCode),
+                     CONVERT(varbinary(max),
+                         t.BuildingSpaceTypeName_A),
+                     t.BuildingSpaceTypeActive
+             )
+       )
+
+       OR
+       (
+           s.entryData IS NOT NULL
+
+           AND NOT EXISTS
+           (
+               SELECT 1
+               FROM dbo.Users u
+               WHERE u.usersID =
+                     TRY_CONVERT(bigint, s.entryData)
+           )
+       )
+
+       OR
+       (
+           s.CanceledBy IS NOT NULL
+
+           AND NOT EXISTS
+           (
+               SELECT 1
+               FROM dbo.Users u
+               WHERE u.usersID =
+                     TRY_CONVERT(bigint, s.CanceledBy)
+           )
+       );
+
+    ---------------------------------------------------
+    -- G. تسجيل نتائج الاختبارات
+    ---------------------------------------------------
+
+    INSERT @Checks
+    (
+        Category,
+        CheckName,
+        ExpectedValue,
+        ActualValue,
+        Difference,
+        Result,
+        Notes
+    )
+    SELECT
+        N'BuildingSpace',
+        x.CheckName,
+        0,
+        x.ActualValue,
+        x.ActualValue,
+
+        CASE
+            WHEN x.ActualValue = 0 THEN 'PASS'
+            ELSE 'FAIL'
+        END,
+
+        x.Notes
+
+    FROM
+    (
+        VALUES
+
+        (
+            N'Missing BuildingSpace IDs',
+            @BSpMissing,
+            N'Every source identity must exist in DATACORE.'
+        ),
+
+        (
+            N'Unexpected BuildingSpace IDs',
+            @BSpExtra,
+            N'No target identity may be absent from KFMC.'
+        ),
+
+        (
+            N'BuildingSpace full column parity',
+            @BSpDifferent,
+            N'Exact comparison of all 17 columns, including NULL values and binary text comparison.'
+        ),
+
+        (
+            N'Duplicate BuildingSpace logical keys',
+            @BSpDuplicates,
+            N'Building ID + Space type ID + Sequence must be unique.'
+        ),
+
+        (
+            N'Invalid BuildingSpace references',
+            @BSpOrphans,
+            N'Building, type and recorded user references must be valid.'
+        )
+
+    ) x(CheckName, ActualValue, Notes);
+
+    /* End BuildingSpace validation */
+
+DECLARE @RentChargeStartDate date = CONVERT(date, '20171001', 112);
     DECLARE @WaterChargeStartDate date = CONVERT(date, '20240101', 112);
 
     /* REVIEW PATCH 20261107: canonical eligibility = usp_MigrateResidents.

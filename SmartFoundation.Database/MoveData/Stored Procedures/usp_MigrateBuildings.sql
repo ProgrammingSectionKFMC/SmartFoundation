@@ -1,4 +1,4 @@
-CREATE PROCEDURE [MoveData].[usp_MigrateBuildings]
+﻿CREATE PROCEDURE [MoveData].[usp_MigrateBuildings]
     @IdaraId bigint,
     @RollbackAfterTest bit = 1
 AS
@@ -14,6 +14,11 @@ BEGIN
     DECLARE @LocationsInserted bigint = 0;
     DECLARE @BuildingsInserted bigint = 0;
     DECLARE @RentsInserted bigint = 0;
+
+    /* BuildingSpace migration */
+    DECLARE @SpacesInserted bigint = 0;
+    DECLARE @SpaceIdentityOn bit = 0;
+
     DECLARE @LocationIdentityOn bit = 0;
     DECLARE @BuildingIdentityOn bit = 0;
     DECLARE @RentIdentityOn bit = 0;
@@ -185,11 +190,319 @@ BEGIN
         SET IDENTITY_INSERT [Housing].[BuildingRent] OFF;
         SET @RentIdentityOn = 0;
 
+        /* ===========================================
+           BuildingSpace migration
+           Source: KFMC
+           Target: DATACORE
+           Preserve all 17 columns without mapping.
+           =========================================== */
+
+        /* Validate source building references. */
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM KFMC.Housing.BuildingSpace s
+            LEFT JOIN Housing.BuildingDetails b
+                ON b.buildingDetailsID =
+                   s.BuildingDetailsID_FK
+            WHERE b.buildingDetailsID IS NULL
+        )
+            THROW 59210,
+                N'BuildingSpace references a missing target building.',
+                1;
+
+        /* Validate space-type identifiers and codes. */
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM KFMC.Housing.BuildingSpace s
+
+            LEFT JOIN KFMC.Housing.BuildingSpaceType st
+                ON st.BuildingSpaceTypeID =
+                   s.BuildingSpaceTypeID_FK
+
+            LEFT JOIN Housing.BuildingSpaceType tt
+                ON tt.BuildingSpaceTypeID =
+                   s.BuildingSpaceTypeID_FK
+
+            WHERE st.BuildingSpaceTypeID IS NULL
+               OR tt.BuildingSpaceTypeID IS NULL
+               OR st.BuildingSpaceTypeCode
+                    COLLATE DATABASE_DEFAULT
+                  <>
+                  tt.BuildingSpaceTypeCode
+                    COLLATE DATABASE_DEFAULT
+        )
+            THROW 59211,
+                N'BuildingSpaceType mismatch.',
+                1;
+
+        /* The newly prepared source spaces use
+           DATACORE user identifiers directly. */
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM KFMC.Housing.BuildingSpace s
+            WHERE s.entryData IS NOT NULL
+              AND NOT EXISTS
+              (
+                  SELECT 1
+                  FROM dbo.Users u
+                  WHERE u.usersID =
+                        TRY_CONVERT(bigint, s.entryData)
+              )
+        )
+            THROW 59212,
+                N'BuildingSpace contains an unknown target user ID.',
+                1;
+
+        /* Prevent duplicate source space keys. */
+
+        IF EXISTS
+        (
+            SELECT
+                BuildingDetailsID_FK,
+                BuildingSpaceTypeID_FK,
+                BuildingSpaceSequence
+
+            FROM KFMC.Housing.BuildingSpace
+
+            GROUP BY
+                BuildingDetailsID_FK,
+                BuildingSpaceTypeID_FK,
+                BuildingSpaceSequence
+
+            HAVING COUNT_BIG(*) > 1
+        )
+            THROW 59213,
+                N'Duplicate BuildingSpace keys in KFMC.',
+                1;
+
+        /* Prevent an existing ID from being associated
+           with a different logical space. */
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM KFMC.Housing.BuildingSpace s
+
+            INNER JOIN Housing.BuildingSpace t
+                ON t.BuildingSpaceID =
+                   s.BuildingSpaceID
+
+            WHERE t.BuildingDetailsID_FK <>
+                  s.BuildingDetailsID_FK
+
+               OR t.BuildingSpaceTypeID_FK <>
+                  s.BuildingSpaceTypeID_FK
+
+               OR t.BuildingSpaceSequence <>
+                  s.BuildingSpaceSequence
+        )
+            THROW 59214,
+                N'BuildingSpace ID conflict.',
+                1;
+
+        /* Prevent the same logical space from being
+           stored under a different identity. */
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM KFMC.Housing.BuildingSpace s
+
+            INNER JOIN Housing.BuildingSpace t
+                ON t.BuildingDetailsID_FK =
+                   s.BuildingDetailsID_FK
+
+               AND t.BuildingSpaceTypeID_FK =
+                   s.BuildingSpaceTypeID_FK
+
+               AND t.BuildingSpaceSequence =
+                   s.BuildingSpaceSequence
+
+            WHERE t.BuildingSpaceID <>
+                  s.BuildingSpaceID
+        )
+            THROW 59215,
+                N'BuildingSpace logical key conflict.',
+                1;
+
+        /* Preserve original identity values. */
+
+        SET IDENTITY_INSERT Housing.BuildingSpace ON;
+
+        SET @SpaceIdentityOn = 1;
+
+        INSERT INTO Housing.BuildingSpace
+        (
+            BuildingSpaceID,
+            BuildingDetailsID_FK,
+            BuildingSpaceTypeID_FK,
+            BuildingSpaceSequence,
+            BuildingSpaceName,
+            BuildingSpaceStartDate,
+            BuildingSpaceEndDate,
+            BuildingSpaceActive,
+            BuildingSpaceRemark,
+            entryDate,
+            entryData,
+            hostName,
+            CanceledBy,
+            CanceledDate,
+            BuildingSpaceLength,
+            BuildingSpaceWidth,
+            BuildingSpaceArea
+        )
+        SELECT
+            s.BuildingSpaceID,
+            s.BuildingDetailsID_FK,
+            s.BuildingSpaceTypeID_FK,
+            s.BuildingSpaceSequence,
+            s.BuildingSpaceName,
+            s.BuildingSpaceStartDate,
+            s.BuildingSpaceEndDate,
+            s.BuildingSpaceActive,
+            s.BuildingSpaceRemark,
+            s.entryDate,
+            s.entryData,
+            s.hostName,
+            s.CanceledBy,
+            s.CanceledDate,
+            s.BuildingSpaceLength,
+            s.BuildingSpaceWidth,
+            s.BuildingSpaceArea
+
+        FROM KFMC.Housing.BuildingSpace s
+
+        WHERE NOT EXISTS
+        (
+            SELECT 1
+            FROM Housing.BuildingSpace t
+            WHERE t.BuildingSpaceID =
+                  s.BuildingSpaceID
+        );
+
+        SET @SpacesInserted = @@ROWCOUNT;
+
+        SET IDENTITY_INSERT Housing.BuildingSpace OFF;
+
+        SET @SpaceIdentityOn = 0;
+
+        /* Full source-to-target parity.
+           Binary comparison preserves exact text
+           values and avoids collation differences. */
+
+        IF EXISTS
+        (
+            SELECT
+                BuildingSpaceID,
+                BuildingDetailsID_FK,
+                BuildingSpaceTypeID_FK,
+                BuildingSpaceSequence,
+                CONVERT(varbinary(max), BuildingSpaceName),
+                BuildingSpaceStartDate,
+                BuildingSpaceEndDate,
+                BuildingSpaceActive,
+                CONVERT(varbinary(max), BuildingSpaceRemark),
+                entryDate,
+                CONVERT(varbinary(max), entryData),
+                CONVERT(varbinary(max), hostName),
+                CONVERT(varbinary(max), CanceledBy),
+                CanceledDate,
+                BuildingSpaceLength,
+                BuildingSpaceWidth,
+                BuildingSpaceArea
+
+            FROM KFMC.Housing.BuildingSpace
+
+            EXCEPT
+
+            SELECT
+                BuildingSpaceID,
+                BuildingDetailsID_FK,
+                BuildingSpaceTypeID_FK,
+                BuildingSpaceSequence,
+                CONVERT(varbinary(max), BuildingSpaceName),
+                BuildingSpaceStartDate,
+                BuildingSpaceEndDate,
+                BuildingSpaceActive,
+                CONVERT(varbinary(max), BuildingSpaceRemark),
+                entryDate,
+                CONVERT(varbinary(max), entryData),
+                CONVERT(varbinary(max), hostName),
+                CONVERT(varbinary(max), CanceledBy),
+                CanceledDate,
+                BuildingSpaceLength,
+                BuildingSpaceWidth,
+                BuildingSpaceArea
+
+            FROM Housing.BuildingSpace
+        )
+            THROW 59216,
+                N'BuildingSpace rows are missing or different.',
+                1;
+
+        /* Reject unexpected target rows during migration. */
+
+        IF EXISTS
+        (
+            SELECT 1
+            FROM Housing.BuildingSpace t
+            WHERE NOT EXISTS
+            (
+                SELECT 1
+                FROM KFMC.Housing.BuildingSpace s
+                WHERE s.BuildingSpaceID =
+                      t.BuildingSpaceID
+            )
+        )
+            THROW 59217,
+                N'Unexpected BuildingSpace rows in DATACORE.',
+                1;
+
+        IF
+        (
+            SELECT COUNT_BIG(*)
+            FROM Housing.BuildingSpace
+        )
+        <>
+        (
+            SELECT COUNT_BIG(*)
+            FROM KFMC.Housing.BuildingSpace
+        )
+            THROW 59218,
+                N'BuildingSpace row count mismatch.',
+                1;
+
+        /* End BuildingSpace migration. */
+
+
+
         SELECT
             @RollbackAfterTest AS [RollbackAfterTest],
             @LocationsInserted AS [MilitaryLocationsInserted],
             @BuildingsInserted AS [BuildingsInserted],
             @RentsInserted AS [BuildingRentsInserted],
+
+            @SpacesInserted AS [BuildingSpacesInserted],
+
+            (SELECT COUNT_BIG(*)
+             FROM KFMC.Housing.BuildingSpace)
+                AS [SourceBuildingSpacesTotal],
+
+            (SELECT COUNT_BIG(*)
+             FROM Housing.BuildingSpace)
+                AS [TargetBuildingSpacesTotal],
+
+            (SELECT COUNT_BIG(
+                        DISTINCT BuildingDetailsID_FK)
+             FROM Housing.BuildingSpace)
+                AS [TargetBuildingsWithSpaces],
+
             (SELECT COUNT_BIG(*) FROM [Housing].[BuildingDetails]) AS [TargetBuildingsTotal],
             (SELECT COUNT_BIG(*) FROM [Housing].[BuildingRent]) AS [TargetRentsTotal];
 
@@ -199,6 +512,11 @@ BEGIN
             COMMIT TRANSACTION;
     END TRY
     BEGIN CATCH
+        
+
+        IF @SpaceIdentityOn = 1
+            SET IDENTITY_INSERT Housing.BuildingSpace OFF;
+
         IF @RentIdentityOn = 1 SET IDENTITY_INSERT [Housing].[BuildingRent] OFF;
         IF @BuildingIdentityOn = 1 SET IDENTITY_INSERT [Housing].[BuildingDetails] OFF;
         IF @LocationIdentityOn = 1 SET IDENTITY_INSERT [Housing].[MilitaryLocation] OFF;

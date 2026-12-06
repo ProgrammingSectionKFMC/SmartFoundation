@@ -389,91 +389,62 @@ ORDER BY
 
 
 
-             -- Houses DDL (same result-set position, same two columns).
-             -- Materialization barrier avoids repeated expansion of complex
-             -- V_GetGeneralListForBuilding / V_WaitingList / V_Occupant joins.
-             -- No changes to operational eligibility predicates.
-
-             -- Phase 1: operationally ready houses with valid bedrooms.
-             SELECT
-                 c.buildingDetailsID,
-                 c.buildingDetailsNo
-             INTO #AssignDL_HouseCandidates
-             FROM Housing.V_GetGeneralListForBuilding c
-             WHERE c.BuildingIdaraID = @idaraID
-               AND c.buildingDetailsActive = 1
-               /* APH_HOUSE_ELIGIBILITY_20261028 */
-               AND c.LastActionTypeID = 5
-               AND EXISTS
-               (
-                   SELECT 1
-                   FROM Housing.BuildingSpace bs
-                   INNER JOIN Housing.BuildingSpaceType bst
-                       ON bst.BuildingSpaceTypeID = bs.BuildingSpaceTypeID_FK
-                   WHERE bs.BuildingDetailsID_FK = c.buildingDetailsID
-                     AND bs.BuildingSpaceActive = 1
-                     AND bs.BuildingSpaceTypeID_FK = 1
-                     AND bst.BuildingSpaceTypeCode = N'BEDROOM'
-                     AND bst.BuildingSpaceTypeActive = 1
-                     AND (bs.BuildingSpaceStartDate IS NULL OR bs.BuildingSpaceStartDate <= CAST(GETDATE() AS date))
-                     AND (bs.BuildingSpaceEndDate IS NULL OR bs.BuildingSpaceEndDate >= CAST(GETDATE() AS date))
-                     AND (bst.BuildingSpaceTypeStartDate IS NULL OR bst.BuildingSpaceTypeStartDate <= CAST(GETDATE() AS date))
-                     AND (bst.BuildingSpaceTypeEndDate IS NULL OR bst.BuildingSpaceTypeEndDate >= CAST(GETDATE() AS date))
-               );
-
-             -- Phase 2: exclude current physical occupants (57/58 alone do not block).
-             SELECT c.buildingDetailsID
-             INTO #AssignDL_HouseNoOccupant
-             FROM #AssignDL_HouseCandidates c
-             WHERE NOT EXISTS
-             (
-                 SELECT 1
-                 FROM Housing.V_Occupant occupant
-                 WHERE occupant.buildingDetailsID = c.buildingDetailsID
-                   AND (occupant.LastActionTypeID IS NULL
-                        OR occupant.LastActionTypeID NOT IN (57, 58))
-             );
-
-             -- Phase 3: exclude still-active allocations / pending resident stages.
-             -- Preserve the original migration-generated allocation exclusion.
-             SELECT c.buildingDetailsID
-             INTO #AssignDL_HouseNoHolding
-             FROM #AssignDL_HouseCandidates c
-             WHERE NOT EXISTS
-             (
-                 SELECT 1
-                 FROM Housing.V_WaitingList holding
-                 WHERE holding.buildingDetailsID = c.buildingDetailsID
-                   AND holding.LastActionTypeID IN (38,40,45,46,47)
-                   AND NOT EXISTS
-                   (
-                       SELECT 1
-                       FROM Housing.BuildingAction oldMigrationAction
-                       JOIN Housing.AssignPeriod oldMigrationPeriod
-                         ON oldMigrationPeriod.AssignPeriodID = oldMigrationAction.AssignPeriodID_FK
-                       WHERE oldMigrationAction.buildingActionID = holding.LastActionID
-                         AND oldMigrationAction.buildingActionExtraText5 = N'MIGRATION_GENERATED'
-                         AND oldMigrationPeriod.AssignPeriodDescrption LIKE
-                               N'Legacy allocation migration - WaitingClass %'
-                   )
-             );
-
-             -- Phase 4: the *only* client-facing result set for this block (dt4).
-             -- SELECT INTO above emits no result sets. Keep names/order unchanged.
-             SELECT c.buildingDetailsID, c.buildingDetailsNo
-             FROM #AssignDL_HouseCandidates c
-             WHERE EXISTS
-             (
-                 SELECT 1 FROM #AssignDL_HouseNoOccupant o
-                 WHERE o.buildingDetailsID = c.buildingDetailsID
-             )
-               AND EXISTS
-             (
-                 SELECT 1 FROM #AssignDL_HouseNoHolding h
-                 WHERE h.buildingDetailsID = c.buildingDetailsID
-             );
+             -- Houses DDL
+            SELECT
+      c.buildingDetailsID
+    , c.buildingDetailsNo
+FROM Housing.V_GetGeneralListForBuilding c
+WHERE c.BuildingIdaraID = @idaraID
+  AND c.buildingDetailsActive = 1
+  /* APH_HOUSE_ELIGIBILITY_20261028 */
+  AND c.LastActionTypeID = 5
+  AND EXISTS
+  (
+      SELECT 1
+      FROM Housing.BuildingSpace bs
+      INNER JOIN Housing.BuildingSpaceType bst
+        ON bst.BuildingSpaceTypeID = bs.BuildingSpaceTypeID_FK
+      WHERE bs.BuildingDetailsID_FK = c.buildingDetailsID
+        AND bs.BuildingSpaceActive = 1
+        AND bs.BuildingSpaceTypeID_FK = 1
+        AND bst.BuildingSpaceTypeCode = N'BEDROOM'
+        AND bst.BuildingSpaceTypeActive = 1
+        AND (bs.BuildingSpaceStartDate IS NULL OR bs.BuildingSpaceStartDate <= CAST(GETDATE() AS date))
+        AND (bs.BuildingSpaceEndDate IS NULL OR bs.BuildingSpaceEndDate >= CAST(GETDATE() AS date))
+        AND (bst.BuildingSpaceTypeStartDate IS NULL OR bst.BuildingSpaceTypeStartDate <= CAST(GETDATE() AS date))
+        AND (bst.BuildingSpaceTypeEndDate IS NULL OR bst.BuildingSpaceTypeEndDate >= CAST(GETDATE() AS date))
+  )
+  -- Physical occupancy 2/24/54/etc blocks. 57/58 do not block a house
+  -- already operationally reset to 5 after the physical receipt and 57 gate.
+  AND NOT EXISTS
+  (
+      SELECT 1 FROM Housing.V_Occupant occupant
+      WHERE occupant.buildingDetailsID = c.buildingDetailsID
+        AND (occupant.LastActionTypeID IS NULL
+             OR occupant.LastActionTypeID NOT IN (57, 58))
+  )
+  AND NOT EXISTS
+  (
+      SELECT 1 FROM Housing.V_WaitingList holding
+      WHERE holding.buildingDetailsID = c.buildingDetailsID
+        AND holding.LastActionTypeID IN (38,40,45,46,47)
+        AND NOT EXISTS
+        (
+            SELECT 1
+            FROM Housing.BuildingAction oldMigrationAction
+            JOIN Housing.AssignPeriod oldMigrationPeriod
+              ON oldMigrationPeriod.AssignPeriodID = oldMigrationAction.AssignPeriodID_FK
+            WHERE oldMigrationAction.buildingActionID = holding.LastActionID
+              AND oldMigrationAction.buildingActionExtraText5 = N'MIGRATION_GENERATED'
+              AND oldMigrationPeriod.AssignPeriodDescrption LIKE
+                    N'Legacy allocation migration - WaitingClass %'
+        )
+  );
+            
 
 
+
+   
 END
 
 GO
