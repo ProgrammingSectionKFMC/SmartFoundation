@@ -1,0 +1,232 @@
+<body>
+<header class="hero"><div class="wrap hero-body">
+<div class="brand">
+<div class="logo">SF</div>
+<div>
+<strong>SmartFoundation</strong><span>Security Assessment · 2026</span>
+</div>
+<div class="brand-meta">OWASP ZAP 2.17.0</div>
+</div>
+<p class="eyebrow" dir="ltr">SECURITY / DAST / REPORT</p>
+<h1>تقرير التقييم الأمني الديناميكي<span dir="ltr">Dynamic Application Security Testing — Findings Summary</span>
+</h1>
+<p class="lead">ملخص تنفيذي احترافي للنتائج المثبتة في تقرير OWASP ZAP الأصلي. يعرض التنبيهات المصنفة ضمن موقع SmartFoundation، مع بيان واضح لحدود الفحص وتفاصيل المتابعة دون تضمين محتوى الطلبات والاستجابات الحساسة.</p>
+<div class="meta">
+<div class="pill">
+<span class="dot"></span> <span dir="ltr">15 November 2026</span>
+</div>
+<div class="pill">
+<span class="dot"></span> <span dir="ltr">https://host.docker.internal:7114</span>
+</div>
+<div class="pill">Passive DAST + Authenticated Browsing</div>
+</div>
+</div></header>
+<main class="wrap content">
+<div class="summary-cards">
+<div class="metric">
+<span class="n">0</span><span class="label">تنبيهات عالية الخطورة / High</span>
+</div>
+<div class="metric">
+<span class="n">4</span><span class="label">تنبيهات متوسطة / Medium</span>
+</div>
+<div class="metric">
+<span class="n">0</span><span class="label">تنبيهات منخفضة / Low</span>
+</div>
+<div class="metric">
+<span class="n">3</span><span class="label">تنبيهات معلوماتية / Informational</span>
+</div>
+</div>
+<section class="section"><div class="section-inner">
+<h2>
+<span>01 / Executive overview</span>الملخص التنفيذي</h2>
+<p>استند هذا المستند إلى تقرير صادر من <strong>OWASP ZAP 2.17.0</strong> بتاريخ <strong>15 نوفمبر 2026</strong>. شملت الأنشطة تصفحًا فعليًا للصفحات المتاحة بعد تسجيل الدخول وتحليلًا سلبيًا للطلبات والاستجابات. ومحاولات <strong>Active Scan</strong> بالمصادقة لم تكتمل بسبب عدم استقرار إدارة الجلسة داخل أداة الاختبار.</p>
+<div class="notice">
+<strong>نطاق الاستنتاج:</strong> عدم ظهور تنبيهات High في النتائج المسجلة لا يعني أن التطبيق خالٍ من الثغرات. هذا <strong>ملخص نتائج فحص سلبي محدود</strong>، وليس تقرير اختبار اختراق شاملًا أو إثباتًا لنجاح الفحص النشط.</div>
+<div class="bars">
+<div class="bar-row">
+<span>Medium</span><div class="bar-bg"><div class="bar-fill" style="width:57.14%"></div></div>
+<strong>4</strong>
+</div>
+<div class="bar-row">
+<span>Informational</span><div class="bar-bg"><div class="bar-fill" style="width:42.86%"></div></div>
+<strong>3</strong>
+</div>
+</div>
+</div></section>
+<section class="section"><div class="section-inner">
+<h2>
+<span>02 / Scope &amp; methodology</span>النطاق وحدود التقييم</h2>
+<div class="strip">
+<div>
+<h3>ما تم التحقق منه</h3>
+<p>استجابة صفحات تشغيلية عبر متصفح مرتبط بـZAP، ورصد الترويسات الأمنية وسياسة CSP وتعليقات HTML ومؤشرات إدارة الجلسات. التنبيهات السبعة المعروضة مستخرجة من قسم <span dir="ltr">Alert Details</span> بالمصدر.</p>
+</div>
+<div>
+<h3>ما لم يثبت اكتماله</h3>
+<p>لم يكتمل <span dir="ltr">Authenticated Active Scan</span>، كما لا يوجد في هذه النتائج إثبات لاختبارات استغلال SQL Injection أو XSS أو تجاوز الصلاحيات. يتطلب الحسم اختبارات منفصلة.</p>
+</div>
+</div>
+<div class="safe-note">تقرير ZAP الخام تضمن أقسام طلبات واستجابات كبيرة تحتوي بيانات حساسة؛ حُذفت تلك الأجزاء من نسخة العرض هذه، وأُخفيت معاملات الاستعلام في عناوين الصفحات. كذلك استُبعدت من الملخص إحصاءات Insights الخاصة بمواقع خارجية.</div>
+</div></section>
+<div class="findings-head">
+<h2>التنبيهات التفصيلية <span class="muted" style="font-weight:400" dir="ltr">/ Alert findings</span>
+</h2>
+<small>4 Medium · 3 Informational</small>
+</div>
+<article class="finding" id="finding-1">
+      <div class="finding-top">
+<span class="issue-no">01</span><div class="finding-head">
+<h3 dir="ltr">CSP: Wildcard Directive</h3>
+<p class="finding-kicker">قاعدة رصد سلبية • OWASP ZAP</p>
+</div>
+<span class="tag medium">متوسط</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">ملخص الملاحظة</span><p>تسمح سياسة CSP بمصادر HTTPS عامة في عدد من التوجيهات؛ وهو تقييد أقل صرامة من حصر المصادر الموثوقة.</p>
+</div>
+      <div class="field">
+<span class="field-label">صفحات ظهر فيها التنبيه (دون معاملات حساسة)</span><div class="url-list"><code dir="ltr">/Home</code></div>
+</div>
+      <div class="field">
+<span class="field-label">الإجراء المقترح</span><p>مراجعة مصادر المحتوى الفعلية وتضييق قائمة السماح بعد اختبار التوافق. لا يوجد إثبات لاستغلال ناجح.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-2">
+      <div class="finding-top">
+<span class="issue-no">02</span><div class="finding-head">
+<h3 dir="ltr">CSP: script-src unsafe-eval</h3>
+<p class="finding-kicker">قاعدة رصد سلبية • OWASP ZAP</p>
+</div>
+<span class="tag medium">متوسط</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">ملخص الملاحظة</span><p>يسمح توجيه script-src باستخدام unsafe-eval.</p>
+</div>
+      <div class="field">
+<span class="field-label">صفحات ظهر فيها التنبيه (دون معاملات حساسة)</span><div class="url-list"><code dir="ltr">/Home</code></div>
+</div>
+      <div class="field">
+<span class="field-label">الإجراء المقترح</span><p>مخاطرة موثقة خضعت لقرار قبول سابق بسبب اعتماد Alpine.js؛ يلزم الاحتفاظ بسجل القرار وإعادة التقييم عند تغيير المكتبة أو البنية.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-3">
+      <div class="finding-top">
+<span class="issue-no">03</span><div class="finding-head">
+<h3 dir="ltr">CSP: script-src unsafe-inline</h3>
+<p class="finding-kicker">قاعدة رصد سلبية • OWASP ZAP</p>
+</div>
+<span class="tag medium">متوسط</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">ملخص الملاحظة</span><p>يسمح توجيه script-src بتنفيذ نصوص JavaScript داخلية.</p>
+</div>
+      <div class="field">
+<span class="field-label">صفحات ظهر فيها التنبيه (دون معاملات حساسة)</span><div class="url-list"><code dir="ltr">/Home</code></div>
+</div>
+      <div class="field">
+<span class="field-label">الإجراء المقترح</span><p>تقييم إمكانية الانتقال إلى nonce أو hash أو نقل النصوص إلى ملفات خارجية؛ لا يُزال الإعداد دون اختبار الوظائف.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-4">
+      <div class="finding-top">
+<span class="issue-no">04</span><div class="finding-head">
+<h3 dir="ltr">CSP: style-src unsafe-inline</h3>
+<p class="finding-kicker">قاعدة رصد سلبية • OWASP ZAP</p>
+</div>
+<span class="tag medium">متوسط</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">ملخص الملاحظة</span><p>يسمح توجيه style-src بتنسيقات CSS داخلية.</p>
+</div>
+      <div class="field">
+<span class="field-label">صفحات ظهر فيها التنبيه (دون معاملات حساسة)</span><div class="url-list"><code dir="ltr">/Home</code></div>
+</div>
+      <div class="field">
+<span class="field-label">الإجراء المقترح</span><p>تحديد مكوّنات الواجهة المعتمدة عليه ودراسة تقييده تدريجيًا بعد اختبارات الواجهة.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-5">
+      <div class="finding-top">
+<span class="issue-no">05</span><div class="finding-head">
+<h3 dir="ltr">Information Disclosure - Suspicious Comments</h3>
+<p class="finding-kicker">قاعدة رصد سلبية • OWASP ZAP</p>
+</div>
+<span class="tag info">معلوماتي</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">ملخص الملاحظة</span><p>رصد ZAP تعليقات في HTML تحتوي كلمات قد تكون حساسة سياقيًا؛ وجود التعليقات بحد ذاته لا يثبت تسريب معلومات سرية.</p>
+</div>
+      <div class="field">
+<span class="field-label">صفحات ظهر فيها التنبيه (دون معاملات حساسة)</span><div class="url-list">
+<code dir="ltr">/ControlPanel/Permission</code>، <code dir="ltr">/ElectronicBillSystem/AllMeterRead</code>، <code dir="ltr">/ElectronicBillSystem/MeterReadForOccubentAndExit</code>، <code dir="ltr">/Home</code> <span class="muted">(+5 المزيد)</span>
+</div>
+</div>
+      <div class="field">
+<span class="field-label">الإجراء المقترح</span><p>مراجعة التعليقات المذكورة في المصدر وإزالة أي تفاصيل داخلية غير لازمة إذا وُجدت.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-6">
+      <div class="finding-top">
+<span class="issue-no">06</span><div class="finding-head">
+<h3 dir="ltr">Session Management Response Identified</h3>
+<p class="finding-kicker">قاعدة رصد سلبية • OWASP ZAP</p>
+</div>
+<span class="tag info">معلوماتي</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">ملخص الملاحظة</span><p>تعرف ZAP على أسماء رموز جلسات في الاستجابات؛ وهو تنبيه معلوماتي ولا يثبت خللًا أمنيًا في إدارة الجلسات.</p>
+</div>
+      <div class="field">
+<span class="field-label">صفحات ظهر فيها التنبيه (دون معاملات حساسة)</span><div class="url-list">
+<code dir="ltr">/IncomeSystem/FinancialAuditForExtendAndEvictions</code>، <code dir="ltr">/HousingCommandCenterDashboard/Launch</code>، <code dir="ltr">/Login/CheckLogin</code>، <code dir="ltr">/crud/update</code>
+</div>
+</div>
+      <div class="field">
+<span class="field-label">الإجراء المقترح</span><p>التحقق من خصائص Secure وHttpOnly وSameSite وفترة الصلاحية ضمن تقييم مستقل؛ تجنب نشر قيم الرموز.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-7">
+      <div class="finding-top">
+<span class="issue-no">07</span><div class="finding-head">
+<h3 dir="ltr">User Controllable HTML Element Attribute (Potential XSS)</h3>
+<p class="finding-kicker">قاعدة رصد سلبية • OWASP ZAP</p>
+</div>
+<span class="tag info">معلوماتي</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">ملخص الملاحظة</span><p>حدد ZAP معاملات مستخدم قد تؤثر في سمات HTML؛ هذا مؤشر مراجعة وليس إثباتًا لاستغلال XSS.</p>
+</div>
+      <div class="field">
+<span class="field-label">صفحات ظهر فيها التنبيه (دون معاملات حساسة)</span><div class="url-list">
+<code dir="ltr">/ElectronicBillSystem/AllMeterRead</code>، <code dir="ltr">/Housing/HousingExit</code>، <code dir="ltr">/IncomeSystem/FinancialAuditForExtendAndEvictions</code>
+</div>
+</div>
+      <div class="field">
+<span class="field-label">الإجراء المقترح</span><p>مراجعة ترميز المخرجات والتحقق من قيم المعاملات في الصفحات المذكورة؛ يلزم اختبار موجه لإثبات إمكانية الاستغلال.</p>
+</div>
+</div>
+    </article>
+<section class="section"><div class="section-inner">
+<h2>
+<span>03 / Interpretation &amp; next steps</span>تفسير النتائج وخطوات المتابعة</h2>
+<p>الملاحظات الأربع متوسطة الخطورة مرتبطة جميعًا بإعدادات <span dir="ltr">Content-Security-Policy</span>. وقد سبق توثيق قبول مخاطرة <span dir="ltr">unsafe-eval</span> لاعتبارات توافق Alpine.js؛ ولا يمتد هذا القرار تلقائيًا إلى ملاحظات <span dir="ltr">unsafe-inline</span> أو المصادر الواسعة.</p>
+<p>أما التنبيهات المعلوماتية فتحتاج إلى مراجعة سياقية، ولا يُفسر أي منها باعتباره استغلالًا مؤكدًا دون دليل إضافي.</p>
+<p>للتسليم الرسمي، ينبغي الاحتفاظ بتقرير ZAP الأصلي في مستودع أدلة مقيد الوصول، مع اعتماد هذه النسخة للاطلاع والعرض فقط بعد مراجعة التصنيف والقرار الأمني المسؤول.</p>
+</div></section>
+<footer class="footer"><div>SmartFoundation · Security evidence · Prepared from OWASP ZAP output<br>Presentation summary — no raw HTTP requests/responses included</div>
+<div class="digest">Original report SHA-256<br>8B6E4BA1139EF04D73EBCA13BAEAA1FB77551039183DD5300E83E786A89AA6F4</div></footer>
+</main>
+</body>

@@ -1,0 +1,31 @@
+#Appendix C — Software Bill of Materials (SBOM) Evidence
+Platform: SmartFoundation
+Handover Version: 1.1.0
+Verification Date: 15 November 2026
+Status: COMPLETED — Within the Defined Inventory Scope
+##1. Purpose
+The Software Bill of Materials (SBOM) was prepared to document identifiable third-party software components and dependencies associated with the delivered release, supporting component traceability, version management, and future security reassessment.
+The inventory was prepared for the reference delivery at C:\Delivery\SmartFoundation-Release.
+##2. Inventory Scope and Methodology
+Ecosystem|Method|Result
+npm|CycloneDX JSON 1.5|197 software components
+NuGet|JSON inventory generated using dotnet list package --include-transitive --no-restore|38 unique packages across four .NET projects
+The NuGet inventory covers SmartFoundation.Mvc, SmartFoundation.Application, SmartFoundation.DataEngine, and SmartFoundation.UI, including reported direct and transitive dependencies.
+The NuGet artifact is a standalone JSON package inventory, not a CycloneDX-formatted BOM. These counts do not establish exhaustive coverage of native binaries, infrastructure services, or other components outside the inventory scope.
+##3. Evidence Files and Integrity Verification
+**npm inventory: SmartFoundation_NPM_CycloneDX_SBOM.json
+SHA-256:
+1CF4E47207CB3E95F424F41C37B7249139E0DF509BA89C17206A74102B1B0E70
+**NuGet inventory: SmartFoundation_NuGet_Inventory.json
+SHA-256:
+032098F3D33D02B6706366178F112A55144D502FFCAC572CB615BCD40F88D9A6
+The recorded SHA-256 values were verified against the supplied inventory files and can be used to validate the integrity of the delivered evidence.
+##4. Relationship to Software Composition Analysis
+The SBOM is a component inventory and does not independently establish whether the inventoried packages contain vulnerabilities.
+Vulnerability assessment results from OWASP Dependency-Check and npm audit are documented separately in Appendix B — Software Composition Analysis. Completion of the SBOM does not imply that all residual SCA findings have been resolved or accepted.
+##5. Scope Limitations and Maintenance
+The inventory is limited to dependencies identified through the examined project and package-management artifacts. Manually supplied binaries, external runtime components, and infrastructure services may require supplementary inventory procedures.
+Any changes to package versions, dependency declarations, or the delivery release should trigger inventory regeneration and renewed SHA-256 verification.
+##6. Assessment Outcome
+**COMPLETED WITHIN INVENTORIED SCOPE
+The npm and NuGet inventories were generated, retained, and integrity-verified. These artifacts support dependency transparency and subsequent security reviews but do not constitute an independent vulnerability assessment or final security accreditation.

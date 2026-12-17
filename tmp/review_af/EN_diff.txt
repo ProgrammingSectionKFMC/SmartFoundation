@@ -1,0 +1,123 @@
+--- Previous
+
++++ User modified
+
+@@ -1,5 +1,5 @@
+
+ [Normal] Unified Platform of the Engineering and Works Administration of the Royal Saudi Land Forces Technical and Operational Handover Document
+-[Normal] Version 1.1.0
+-[Normal] 29 September 2026
++[Normal] Version 2.0.0
++[Normal] 15  November 2026
+ [Normal] Table of Contents
+ [toc 1] 1. Document Information	3
+@@ -35,8 +35,8 @@
+
+ [toc 2] 16.3 Application Security and Secure Development Controls	13
+ [toc 1] 17. Post-Deployment Verification and Acceptance Procedures	14
+-[toc 2] 17.1 Server and Connectivity	14
++[toc 2] 17.1 Server and Connectivity	15
+ [toc 2] 17.2 HTTPS and Security	15
+ [toc 2] 17.3 Functional Verification	15
+-[toc 2] 17.4 Operations	15
++[toc 2] 17.4 Operations	16
+ [toc 1] 18. Handover Readiness Statement	16
+ [toc 2] 18.1 Security Observations and Future Updates	16
+@@ -48,6 +48,6 @@
+
+ System Name | Unified Platform of the Engineering and Works Administration of the Royal Saudi Land Forces
+ Document Name | Technical and Operational Handover Document for the Unified Platform of the Engineering and Works Administration of the Royal Saudi Land Forces
+-Document Version | 1.1.0
+-Issue Date | 29 September 2026
++Document Version | 2.0.0
++Issue Date | 15 November 2026
+ Handover Environment | Source code package and technical and operational handover documentation
+ [Heading 1] 2. Purpose of the Document
+@@ -55,5 +55,5 @@
+
+ [Normal] The document represents the final state of the version being handed over and provides the technical, operational, and security teams with the essential information required to prepare the hosting environment and conduct acceptance and operational testing.
+ [Normal] This document does not constitute final security approval of the production environment. Security and operational acceptance testing for the production environment shall be performed in accordance with the policies and procedures approved by the hosting entity.
+-[Normal] This document describes the technical and operational state of Version 1.1.0 at the time it was prepared for handover. The results and tests recorded herein reflect this version within the scope and environment in which they were performed, and do not automatically extend to subsequent updates, modifications, or operating environments. This document does not restrict future platform development or technical support when approved in accordance with the applicable requirements, plans, and governing procedures.
++[Normal] This document describes the technical and operational state of Version 2.0.0 at the time it was prepared for handover. The results and tests recorded herein reflect this version within the scope and environment in which they were performed, and do not automatically extend to subsequent updates, modifications, or operating environments. This document does not restrict future platform development or technical support when approved in accordance with the applicable requirements, plans, and governing procedures.
+ [Heading 1] 3. Handover Scope
+ [Normal] Source code for the platform components.
+@@ -123,5 +123,5 @@
+
+ [Normal] Third-party components and software dependencies used within the scope of this release, including their associated licenses, were reviewed. No known issues were identified within the scope of the current review that would preclude their use in the delivered release. The applicable license terms for each component remain to be observed, and the detailed component and dependency inventory is retained in the Software Bill of Materials (SBOM).
+ [Heading 1] 7. Functional Scope
+-[Normal] The platform includes interconnected modules and pages supporting engineering and administrative activities. The principal completed operational domains included in Version 1.1.0 are:
++[Normal] The platform includes interconnected modules and pages supporting engineering and administrative activities. The principal completed operational domains included in Version 2.0.0 are:
+ [Normal] Housing, building, and unit data management.
+ [Normal] Resident and occupancy management, including handover and receipt procedures.
+@@ -290,11 +290,11 @@
+
+ Test | Result | Summary
+ Static Application Security Testing
+SAST | PASS | Static application security testing was performed within the scope of the version being handed over, and the final assessment recorded Quality Gate = PASS.
+-Software Composition Analysis
+SCA | PASS | NuGet and npm packages were analyzed within the scope of the version being handed over, and the final scan recorded no remaining known vulnerabilities within the scope of the analysis.
+-Software Bill of Materials
+SBOM | COMPLETED | An inventory of NuGet and npm components was generated using CycloneDX, with SHA-256 data for verifying the integrity of the inventory files. The SBOM is a component inventory and not an independent vulnerability test.
+-Dynamic Application Security Testing
+DAST / OWASP ZAP | PASS WITHIN TESTED SCOPE | Dynamic security testing was performed using OWASP ZAP against a representative operational scope, and no high-severity findings were recorded within the tested scope.
++Software Composition Analysis
+SCA | PASS | NuGet and npm dependencies were assessed within the delivered release scope. OWASP Dependency-Check reported zero unsuppressed findings and 24 suppressed findings. npm audit reported four Low-severity findings, with remediation or formal risk acceptance remaining pending. Detailed results and limitations are documented in Appendix B.
++Software Bill of Materials
+SBOM | COMPLETED | An npm inventory containing 197 components was generated in CycloneDX JSON 1.5 format. A separate JSON-based NuGet inventory containing 38 unique packages across four .NET projects was also generated. SHA-256 hashes were recorded for both artifacts. The SBOM is a component inventory and not an independent vulnerability assessment.
++Dynamic Application Security Testing
+DAST / OWASP ZAP | PASS WITHIN TESTED SCOPE | Documented passive security scanning was performed using OWASP ZAP within a defined operational scope. The report recorded zero High, four Medium, and three Informational alerts. Authenticated active scanning was attempted but not completed due to session-management instability. The results do not constitute a comprehensive penetration test.
+ Manual Security Verification | PASS | Manual tests were performed for representative security controls, and the executed scenarios produced the expected results within the tested scope.
+ OWASP ASVS 5.0 Alignment | COMPLETED WITHIN ASSESSED SCOPE | A reference alignment of controls to OWASP ASVS 5.0 was prepared within the scope of the assessment performed.
+ [Normal] Within the scope of the verification conducted by the development team, Interactive Application Security Testing (IAST) could not be performed because no suitable free or open-source tool was available that adequately supports the application’s technical environment and meets the required testing level. This test is therefore to be performed by the responsible authority, or a party designated by it, as part of the verification and acceptance procedures before final hosting. If any security observations or vulnerabilities are identified as a result of this testing, the development team shall address them and perform the necessary re-verification before final hosting and operational approval.
+-[Normal] The specified pre-handover security verification activities were completed within the scope of Version 1.1.0, and the tests performed recorded the results shown above. These results reflect the version, scope, and environment at the time of testing and do not automatically extend to subsequent updates, modifications, or operating-environment changes. The need to repeat appropriate verification activities in the future shall be determined according to the nature and scope of the change and the requirements and procedures approved at that time.
++[Normal] The specified pre-handover security verification activities were completed within the scope of Version 2.0.0, and the tests performed recorded the results shown above. These results reflect the version, scope, and environment at the time of testing and do not automatically extend to subsequent updates, modifications, or operating-environment changes. The need to repeat appropriate verification activities in the future shall be determined according to the nature and scope of the change and the requirements and procedures approved at that time.
+ [Heading 1] 17. Post-Deployment Verification and Acceptance Procedures
+ [Normal] Following deployment of the platform to the actual hosting environment, verification and acceptance procedures include the following:
+@@ -350,5 +350,5 @@
+
+ [Normal] Hosting-related architectural constraints and decisions were documented.
+ [Normal] Backup, recovery, and monitoring considerations were identified.
+-[Normal] Based on the verification results for Version 1.1.0, the platform is ready to proceed to hosting-environment preparation and functional, operational, and security acceptance procedures within the scope of this version, following completion of the necessary approvals in accordance with the approved procedures.
++[Normal] Based on the verification results for Version 2.0.0, the platform is ready to proceed to hosting-environment preparation and functional, operational, and security acceptance procedures within the scope of this version, following completion of the necessary approvals in accordance with the approved procedures.
+ [Normal] The platform may be developed, expanded, and supported in the future when approved in accordance with the governing procedures. Future changes are subject to impact assessment, and the appropriate testing and acceptance procedures shall be determined according to the nature of the change and the requirements and procedures approved at that time.
+ [Heading 2] 18.1 Security Observations and Future Updates
+@@ -363,5 +363,5 @@
+
+ 60014019 | Grade 09 \ Abdulaziz Farhan Yahya Al-Faifi | 4
+ 60014020 | Grade 09 \ Abdullah Ahmed Hassan Al-Maliki | 5
+-60014019 | Grade 09 \ Abdulrahman Saeed Jaber Al-Qahtani | 6
++60014017 | Grade 09 \ Abdulrahman Saeed Jaber Al-Qahtani | 6
+ 65000007 | Grade 09 \ Abdullah Hadi Ahmed Asiri | 7
+ 60040717 | Grade 08 \ Meshal Mansour Meshal Al-Otaibi | 8
+@@ -431,5 +431,5 @@
+
+ [Normal] This annex, original screenshot references E01–E04, the verification summary, technical notes, original package files and an updated SHA-256 checksum index.
+ [Normal] The earlier SHA256SUMS.txt self-checksum issue was corrected by excluding the index from hashing itself.
+-[Normal] Reference: Technical and Operational Handover Document v1.1.0, Section 16.3 — 29 September 2026.
++[Normal] Reference: Technical and Operational Handover Document v2.0.0, Section 16.3 — 15 November 2026.
+ [Heading 1] Appendix B Software Composition Analysis Report
+ [Normal] SmartFoundation — Delivery Release · 15 November 2026
+@@ -502,5 +502,5 @@
+
+ [Heading 1] Appendix C — Software Bill of Materials (SBOM) Evidence
+ [Normal] Platform: SmartFoundation
+-[Normal] Handover Version: 1.1.0
++[Normal] Handover Version: 2.0.0
+ [Normal] Verification Date: 15 November 2026
+ [Normal] Status: COMPLETED — Within the Defined Inventory Scope
+@@ -620,5 +620,5 @@
+
+ [Heading 1] Appendix E — Manual Security Verification
+ [Normal] Manual Security Verification — Evidence Register
+-[Normal] Supporting annex to Technical and Operational Handover Document v1.1.0, section 16.3.
++[Normal] Supporting annex to Technical and Operational Handover Document v2.0.0, section 16.3.
+ [Normal] 4 selected scenarios — HTTPS — localhost:7114 — 15 Nov 2026 observation date
+ [Normal] Overall observation: The sampled requests exhibited the expected denial behavior in four scenarios. These outcomes apply only to the tested pages, users, and request patterns. They are not proof of complete penetration-test coverage or a full permission/file access review.
+@@ -648,5 +648,5 @@
+
+ [Heading 1] Appendix F — OWASP ASVS 5 Alignment
+ [Normal] OWASP ASVS 5.0 — Evidence Alignment Matrix
+-[Normal] Scoped reference mapping for manual security verification · Handover Document v1.1.0, section 16.3.
++[Normal] Scoped reference mapping for manual security verification · Handover Document v2.0.0, section 16.3.
+ [Normal] ASVS version 5.0.0 — 4 manual scenarios — No claim of complete standard verification
+ [Normal] Interpretation: “Sample supported” means the stated scenario demonstrates behavior related to that control. It is not a claim that all requirements, applications, or ASVS assurance levels have been verified. “Thematic only” rows must not be treated as a standards-level PASS.

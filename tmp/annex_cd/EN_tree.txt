@@ -1,0 +1,232 @@
+<body>
+<header class="hero"><div class="wrap hero-body">
+<div class="brand">
+<div class="logo">SF</div>
+<div>
+<strong>SmartFoundation</strong><span>Security Assessment · 2026</span>
+</div>
+<div class="brand-meta">OWASP ZAP 2.17.0</div>
+</div>
+<p class="eyebrow" dir="ltr">SECURITY / DAST / REPORT</p>
+<h1>Dynamic Application Security Assessment<span dir="ltr">Dynamic Application Security Testing — Findings Summary</span>
+</h1>
+<p class="lead">A professional executive summary of the findings recorded in the original OWASP ZAP report. It presents alerts associated with SmartFoundation, clearly defines assessment limitations and follow-up actions, and omits sensitive raw request and response data.</p>
+<div class="meta">
+<div class="pill">
+<span class="dot"></span> <span dir="ltr">15 November 2026</span>
+</div>
+<div class="pill">
+<span class="dot"></span> <span dir="ltr">https://host.docker.internal:7114</span>
+</div>
+<div class="pill">Passive DAST + Authenticated Browsing</div>
+</div>
+</div></header>
+<main class="wrap content">
+<div class="summary-cards">
+<div class="metric">
+<span class="n">0</span><span class="label">High-severity alerts</span>
+</div>
+<div class="metric">
+<span class="n">4</span><span class="label">Medium-severity alerts</span>
+</div>
+<div class="metric">
+<span class="n">0</span><span class="label">Low-severity alerts</span>
+</div>
+<div class="metric">
+<span class="n">3</span><span class="label">Informational alerts</span>
+</div>
+</div>
+<section class="section"><div class="section-inner">
+<h2>
+<span>01 / Executive overview</span>Executive Summary</h2>
+<p>This document is based on an <strong>OWASP ZAP 2.17.0</strong> report dated <strong>15 November 2026</strong>. The activities included browsing accessible application pages after authentication and passive analysis of requests and responses. Attempts to run an authenticated <strong>Active Scan</strong> were not completed because of session-management instability in the testing tool.</p>
+<div class="notice">
+<strong>Interpretation boundary:</strong> The absence of High-severity alerts in the recorded results does not establish that the application is free of vulnerabilities. This is a <strong>limited passive assessment summary</strong>, not a comprehensive penetration-test report or evidence of a successful active scan.</div>
+<div class="bars">
+<div class="bar-row">
+<span>Medium</span><div class="bar-bg"><div class="bar-fill" style="width:57.14%"></div></div>
+<strong>4</strong>
+</div>
+<div class="bar-row">
+<span>Informational</span><div class="bar-bg"><div class="bar-fill" style="width:42.86%"></div></div>
+<strong>3</strong>
+</div>
+</div>
+</div></section>
+<section class="section"><div class="section-inner">
+<h2>
+<span>02 / Scope &amp; methodology</span>Scope and Assessment Limitations</h2>
+<div class="strip">
+<div>
+<h3>What Was Observed</h3>
+<p>Operational pages responded through a ZAP-proxied browser. Security headers, the CSP, HTML comments, and session-management indicators were observed. The seven alerts presented here were extracted from the source report’s <span dir="ltr">Alert Details</span> section.</p>
+</div>
+<div>
+<h3>What Was Not Completed or Established</h3>
+<p>The <span dir="ltr">Authenticated Active Scan</span> was not completed. These results also do not establish that SQL injection, XSS exploitation, or authorization bypass was tested conclusively. Separate targeted testing is required.</p>
+</div>
+</div>
+<div class="safe-note">The raw ZAP report contained extensive request and response sections with sensitive data. Those sections have been omitted from this presentation copy, and URL query parameters have been masked. Insights relating to external sites have also been excluded from this summary.</div>
+</div></section>
+<div class="findings-head">
+<h2>Detailed Findings <span class="muted" style="font-weight:400" dir="ltr">/ Alert findings</span>
+</h2>
+<small>4 Medium · 3 Informational</small>
+</div>
+<article class="finding" id="finding-1">
+      <div class="finding-top">
+<span class="issue-no">01</span><div class="finding-head">
+<h3 dir="ltr">CSP: Wildcard Directive</h3>
+<p class="finding-kicker">Passive detection rule · OWASP ZAP</p>
+</div>
+<span class="tag medium">Medium</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">Observation Summary</span><p>The CSP permits broadly defined HTTPS sources in several directives, providing weaker restrictions than a specific allowlist of trusted origins.</p>
+</div>
+      <div class="field">
+<span class="field-label">Affected Pages (Sensitive Parameters Omitted)</span><div class="url-list"><code dir="ltr">/Home</code></div>
+</div>
+      <div class="field">
+<span class="field-label">Recommended Follow-up</span><p>Review actual content sources and narrow the allowlist after compatibility testing. No successful exploitation has been demonstrated.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-2">
+      <div class="finding-top">
+<span class="issue-no">02</span><div class="finding-head">
+<h3 dir="ltr">CSP: script-src unsafe-eval</h3>
+<p class="finding-kicker">Passive detection rule · OWASP ZAP</p>
+</div>
+<span class="tag medium">Medium</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">Observation Summary</span><p>The script-src directive permits unsafe-eval.</p>
+</div>
+      <div class="field">
+<span class="field-label">Affected Pages (Sensitive Parameters Omitted)</span><div class="url-list"><code dir="ltr">/Home</code></div>
+</div>
+      <div class="field">
+<span class="field-label">Recommended Follow-up</span><p>This documented risk was previously accepted because of the Alpine.js dependency. Retain the risk-acceptance record and reassess it if the library or architecture changes.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-3">
+      <div class="finding-top">
+<span class="issue-no">03</span><div class="finding-head">
+<h3 dir="ltr">CSP: script-src unsafe-inline</h3>
+<p class="finding-kicker">Passive detection rule · OWASP ZAP</p>
+</div>
+<span class="tag medium">Medium</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">Observation Summary</span><p>The script-src directive permits inline JavaScript execution.</p>
+</div>
+      <div class="field">
+<span class="field-label">Affected Pages (Sensitive Parameters Omitted)</span><div class="url-list"><code dir="ltr">/Home</code></div>
+</div>
+      <div class="field">
+<span class="field-label">Recommended Follow-up</span><p>Assess a transition to nonces, hashes, or external script files. Do not remove the setting without functional compatibility testing.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-4">
+      <div class="finding-top">
+<span class="issue-no">04</span><div class="finding-head">
+<h3 dir="ltr">CSP: style-src unsafe-inline</h3>
+<p class="finding-kicker">Passive detection rule · OWASP ZAP</p>
+</div>
+<span class="tag medium">Medium</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">Observation Summary</span><p>The style-src directive permits inline CSS styles.</p>
+</div>
+      <div class="field">
+<span class="field-label">Affected Pages (Sensitive Parameters Omitted)</span><div class="url-list"><code dir="ltr">/Home</code></div>
+</div>
+      <div class="field">
+<span class="field-label">Recommended Follow-up</span><p>Identify UI components that depend on this setting and consider restricting it incrementally after interface testing.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-5">
+      <div class="finding-top">
+<span class="issue-no">05</span><div class="finding-head">
+<h3 dir="ltr">Information Disclosure - Suspicious Comments</h3>
+<p class="finding-kicker">Passive detection rule · OWASP ZAP</p>
+</div>
+<span class="tag info">Informational</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">Observation Summary</span><p>ZAP detected HTML comments containing words that may be sensitive in context. The presence of comments alone does not demonstrate disclosure of confidential information.</p>
+</div>
+      <div class="field">
+<span class="field-label">Affected Pages (Sensitive Parameters Omitted)</span><div class="url-list">
+<code dir="ltr">/ControlPanel/Permission</code>, <code dir="ltr">/ElectronicBillSystem/AllMeterRead</code>, <code dir="ltr">/ElectronicBillSystem/MeterReadForOccubentAndExit</code>, <code dir="ltr">/Home</code> <span class="muted">(+5 more)</span>
+</div>
+</div>
+      <div class="field">
+<span class="field-label">Recommended Follow-up</span><p>Review the comments identified in the source report and remove unnecessary internal details, if present.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-6">
+      <div class="finding-top">
+<span class="issue-no">06</span><div class="finding-head">
+<h3 dir="ltr">Session Management Response Identified</h3>
+<p class="finding-kicker">Passive detection rule · OWASP ZAP</p>
+</div>
+<span class="tag info">Informational</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">Observation Summary</span><p>ZAP identified session-token names in responses. This is an informational alert and does not, by itself, establish a session-management vulnerability.</p>
+</div>
+      <div class="field">
+<span class="field-label">Affected Pages (Sensitive Parameters Omitted)</span><div class="url-list">
+<code dir="ltr">/IncomeSystem/FinancialAuditForExtendAndEvictions</code>, <code dir="ltr">/HousingCommandCenterDashboard/Launch</code>, <code dir="ltr">/Login/CheckLogin</code>, <code dir="ltr">/crud/update</code>
+</div>
+</div>
+      <div class="field">
+<span class="field-label">Recommended Follow-up</span><p>Verify Secure, HttpOnly, SameSite, and session lifetime in a separate assessment. Do not disclose token values.</p>
+</div>
+</div>
+    </article>
+<article class="finding" id="finding-7">
+      <div class="finding-top">
+<span class="issue-no">07</span><div class="finding-head">
+<h3 dir="ltr">User Controllable HTML Element Attribute (Potential XSS)</h3>
+<p class="finding-kicker">Passive detection rule · OWASP ZAP</p>
+</div>
+<span class="tag info">Informational</span>
+</div>
+      <div class="finding-content">
+<div class="field">
+<span class="field-label">Observation Summary</span><p>ZAP identified user-controlled parameters that may influence HTML element attributes. This warrants review but is not evidence of a successful XSS exploit.</p>
+</div>
+      <div class="field">
+<span class="field-label">Affected Pages (Sensitive Parameters Omitted)</span><div class="url-list">
+<code dir="ltr">/ElectronicBillSystem/AllMeterRead</code>, <code dir="ltr">/Housing/HousingExit</code>, <code dir="ltr">/IncomeSystem/FinancialAuditForExtendAndEvictions</code>
+</div>
+</div>
+      <div class="field">
+<span class="field-label">Recommended Follow-up</span><p>Review output encoding and parameter validation on the listed pages. Targeted testing is required to determine whether exploitation is possible.</p>
+</div>
+</div>
+    </article>
+<section class="section"><div class="section-inner">
+<h2>
+<span>03 / Interpretation &amp; next steps</span>Interpretation and Next Steps</h2>
+<p>All four Medium-severity findings concern <span dir="ltr">Content-Security-Policy</span> settings. Acceptance of the <span dir="ltr">unsafe-eval</span> risk was previously documented for Alpine.js compatibility; that decision does not automatically extend to <span dir="ltr">unsafe-inline</span> or overly broad source allowances.</p>
+<p>The informational alerts require contextual review; none should be interpreted as a confirmed exploit without additional evidence.</p>
+<p>For formal delivery, retain the original ZAP report in a restricted-access evidence repository. This presentation copy should be used for review and display only, subject to validation of finding classifications and responsible security decisions.</p>
+</div></section>
+<footer class="footer"><div>SmartFoundation · Security evidence · Prepared from OWASP ZAP output<br>Presentation summary — no raw HTTP requests/responses included</div>
+<div class="digest">Original report SHA-256<br>8B6E4BA1139EF04D73EBCA13BAEAA1FB77551039183DD5300E83E786A89AA6F4</div></footer>
+</main>
+</body>

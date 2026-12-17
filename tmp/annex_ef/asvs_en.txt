@@ -1,0 +1,23 @@
+#Appendix F — OWASP ASVS 5 Alignment
+OWASP ASVS 5.0 — Evidence Alignment Matrix
+Scoped reference mapping for manual security verification · Handover Document v1.1.0, section 16.3.
+ASVS version 5.0.0 — 4 manual scenarios — No claim of complete standard verification
+Interpretation: “Sample supported” means the stated scenario demonstrates behavior related to that control. It is not a claim that all requirements, applications, or ASVS assurance levels have been verified. “Thematic only” rows must not be treated as a standards-level PASS.
+##1. Reference mapping
+ASVS 5.0 ref.|Topic / expected control|Evidence|Assurance interpretation
+V8.2.1 Authorization|Restrict functional access to consumers with explicit permissions.|TEST-02; E02/E02b|Sample supported: Denial of a selected function to a signed-in user lacking permission.
+V8.3.1 Authorization|Enforce authorization at a trusted service tier, not solely in client-side controls.|TEST-02; 302 + denial|Partial: Server response denies the route; broader server-side enforcement requires source review.
+V3.5.1 Web Frontend Security|Use request-origin controls or antiforgery protection for sensitive functionality.|TEST-03; E03/E03b|Sample supported: Selected POST rejected after token removal; no separate server-reason log attached.
+V5 — File Handling|Safely store, handle and expose file resources.|TEST-04; E04|Thematic only: Selected direct URL returned 404; this does not verify the complete V5 requirements.
+V7 — Session Management|Protect access to resources based on session/authentication state.|TEST-01; E01/E01b|Thematic only: Anonymous redirect shown; session expiry, rotation and replay were not tested here.
+##2. Limitations
+This is a reference-level alignment only, not an exhaustive ASVS 5.0 checklist or claimed compliance at L1, L2 or L3.
+Observed 302/400/404 status codes support specific tested requests; they do not establish complete API, object-level authorization or file-path coverage.
+IDOR/BOLA, comprehensive session lifecycle and other sensitive business operations require additional independent evidence as applicable.
+The handover document assigns final security acceptance and production-environment verification to the designated authority.
+##3. References
+Official OWASP ASVS 5.0.0: https://asvs.owasp.org/
+V8 Authorization: https://github.com/OWASP/ASVS/blob/master/5.0/en/0x17-V8-Authorization.md
+V5 File Handling: https://github.com/OWASP/ASVS/blob/master/5.0/en/0x14-V5-File-Handling.md
+V3.5.1: ASVS 5.0.0 verification requirements dataset.
+Result: COMPLETED WITHIN ASSESSED SCOPE — Reference Mapping Only · Review date: 15 November 2026.

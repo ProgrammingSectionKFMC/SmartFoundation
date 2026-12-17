@@ -1,0 +1,18 @@
+#Appendix E — Manual Security Verification
+Manual Security Verification — Evidence Register
+Supporting annex to Technical and Operational Handover Document v1.1.0, section 16.3.
+4 selected scenarios — HTTPS — localhost:7114 — 15 Nov 2026 observation date
+Overall observation: The sampled requests exhibited the expected denial behavior in four scenarios. These outcomes apply only to the tested pages, users, and request patterns. They are not proof of complete penetration-test coverage or a full permission/file access review.
+##1. Scenario-level results
+ID|Scenario|Observed behavior|Assessment and limitation
+TEST-01|Visit /Housing/HousingExtend without authentication.|HTTP 302 redirect to Login with ReturnUrl.|PASS — sample: Anonymous access to the selected page was blocked.
+TEST-02|Attempt HousingHandover navigation as a signed-in user lacking permission.|HTTP 302 to Home and an explicit access-denied message.|PASS — sample: Effective denial was observed; 403 is not required. A permissions assignment export was not provided.
+TEST-03|Submit POST /Login/CheckLogin after removing __RequestVerificationToken.|HTTP 400 and captured form payload without token field.|PASS — sample: Consistent with antiforgery rejection; no separate server-side reason log was attached.
+TEST-04|Request an existing Excel file by its presumed direct URL under PrivateUploads/Excel.|HTTP 404 for new path; prior 404 for old public path.|PASS — tested URL: Authenticated session state and exact physical file-name correspondence are not independently proven by the image alone.
+##2. Methodology and scope
+The TEST-02 account interface shows an administrative-role label; this alone does not independently establish the effective page permission. The image proves request denial, not permission-assignment state.
+Evidence was captured in Chrome Developer Tools / Network and records visible URL, HTTP method, status and/or application denial.
+HTTP 302 is a redirect, not automatically a failure or success; its destination and application behavior are considered.
+Images in this package were privacy-redacted to remove user identifiers, submitted values, and displayed cookie token material.
+The sampled tests do not exhaustively verify CRUD authorization, all RBAC roles, all file paths, session lifetime or database restore procedures.
+Remaining corroboration: An additional contiguous capture showing a signed-in user and the exact confirmed file URL requested in the same session would strengthen TEST-04 beyond the observed 404 URL result.

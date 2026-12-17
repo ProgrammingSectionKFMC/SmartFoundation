@@ -1,0 +1,675 @@
+P5 [Normal] Unified Platform of the Engineering and Works Administration of the Royal Saudi Land Forces Technical and Operational Handover Document
+P8 [Normal] Version 2.0.0
+P9 [Normal] 15  November 2026
+P11 [Normal] Table of Contents
+P12 [toc 1] 1. Document Information	3
+P13 [toc 1] 2. Purpose of the Document	3
+P14 [toc 1] 3. Handover Scope	3
+P15 [toc 1] 4. Platform Overview	4
+P16 [toc 1] 5. Technical Architecture	4
+P17 [toc 2] 5.1 Operational Request Flow	4
+P18 [toc 2] 5.2 Database	5
+P19 [toc 2] 5.3 Permission Management	5
+P20 [toc 1] 6. Key Technologies and Libraries	5
+P21 [toc 1] 7. Functional Scope	7
+P22 [toc 1] 8. Handover Package Components	7
+P23 [toc 1] 9. Web Application Hosting Considerations	7
+P24 [toc 2] 9.1 Server	7
+P25 [toc 2] 9.2 IIS Configuration	8
+P26 [toc 2] 9.3 Application Service Account	8
+P27 [toc 1] 10. Database Considerations	8
+P28 [toc 2] 10.1 Database Encryption	9
+P29 [toc 1] 11. Configuration and Secrets Management	9
+P30 [toc 1] 12. Architectural Constraints and Decisions	10
+P31 [toc 2] 12.1 Session Model	10
+P32 [toc 2] 12.2 Content Security Policy	10
+P33 [toc 2] 12.3 Scalability and Availability	10
+P34 [toc 1] 13. Backup and Recovery	10
+P35 [toc 2] 13.1 Proposed Operational Model	10
+P36 [toc 2] 13.2 Restore Testing	11
+P37 [toc 1] 14. Monitoring and Operations Considerations	11
+P38 [toc 1] 15. Logging and Log Management	12
+P39 [toc 1] 16. Pre-Handover Security Verification	12
+P40 [toc 2] 16.1 Absence of Artificial Intelligence Components from the Delivered Release	12
+P41 [toc 2] 16.2 Scope and Responsibility for Security Verification	12
+P42 [toc 2] 16.3 Application Security and Secure Development Controls	13
+P43 [toc 1] 17. Post-Deployment Verification and Acceptance Procedures	14
+P44 [toc 2] 17.1 Server and Connectivity	15
+P45 [toc 2] 17.2 HTTPS and Security	15
+P46 [toc 2] 17.3 Functional Verification	15
+P47 [toc 2] 17.4 Operations	16
+P48 [toc 1] 18. Handover Readiness Statement	16
+P49 [toc 2] 18.1 Security Observations and Future Updates	16
+P50 [toc 1] 19. Development Team	17
+P51 [toc 1] 20. Contact Information	17
+P53 [Heading 1] 1. Document Information
+TABLE 54
+Field | Value
+System Name | Unified Platform of the Engineering and Works Administration of the Royal Saudi Land Forces
+Document Name | Technical and Operational Handover Document for the Unified Platform of the Engineering and Works Administration of the Royal Saudi Land Forces
+Document Version | 2.0.0
+Issue Date | 15 November 2026
+Handover Environment | Source code package and technical and operational handover documentation
+P55 [Heading 1] 2. Purpose of the Document
+P56 [Normal] This document is intended to formalize the technical and operational handover of the Unified Platform of the Engineering and Works Administration of the Royal Saudi Land Forces, define the scope of the version being handed over, describe the technical architecture, set out hosting and operational considerations, summarize the security verification activities performed prior to handover, and identify the post-deployment verification and acceptance procedures.
+P57 [Normal] The document represents the final state of the version being handed over and provides the technical, operational, and security teams with the essential information required to prepare the hosting environment and conduct acceptance and operational testing.
+P58 [Normal] This document does not constitute final security approval of the production environment. Security and operational acceptance testing for the production environment shall be performed in accordance with the policies and procedures approved by the hosting entity.
+P59 [Normal] This document describes the technical and operational state of Version 2.0.0 at the time it was prepared for handover. The results and tests recorded herein reflect this version within the scope and environment in which they were performed, and do not automatically extend to subsequent updates, modifications, or operating environments. This document does not restrict future platform development or technical support when approved in accordance with the applicable requirements, plans, and governing procedures.
+P60 [Heading 1] 3. Handover Scope
+P61 [Normal] Source code for the platform components.
+P62 [Normal] The web application project and the application, user-interface, and data-access layer projects.
+P63 [Normal] The reference database project, including its schema, stored procedures, and database objects.
+P64 [Normal] Configuration files required to prepare the operating environment.
+P65 [Normal] Web application hosting considerations for Internet Information Services (IIS).
+P66 [Normal] Connectivity considerations for the DATACORE database.
+P67 [Normal] Backup, recovery, monitoring, and logging considerations.
+P68 [Normal] A summary of the pre-handover security verification activities and results.
+P69 [Normal] The solution projects were verified to build successfully, and a publish output was successfully produced prior to handover.
+P70 [Heading 1] 4. Platform Overview
+P71 [Normal] The Unified Platform of the Engineering and Works Administration of the Royal Saudi Land Forces is an enterprise web application intended to support administrative, engineering, and operational activities.
+P72 [Normal] The platform is based on integrated web interfaces, application services, a data-access execution layer, and a central database. A significant proportion of read, update, and business-rule validation operations is performed through stored procedures in SQL Server.
+P73 [Normal] The platform supports functional domains including housing data management, waiting lists, building and occupancy procedures, financial and revenue systems, billing, and other related functions. Its technical architecture is designed for extensibility, enabling additional functional domains to be introduced in the future when separately approved requirements are established.
+P74 [Heading 1] 5. Technical Architecture
+P75 [Normal] The platform consists of the following technical layers and projects:
+TABLE 76
+Technical Project | Technical Responsibility
+SmartFoundation.Mvc | The web application and primary runtime entry point, including controllers, views, configuration, reporting, and export services.
+SmartFoundation.Application | Application services and the mapping of functional operations to the approved database procedures and stored procedures.
+SmartFoundation.DataEngine | Execution of data requests, connectivity to SQL Server, execution of stored procedures, and processing of results.
+SmartFoundation.UI | Shared user-interface components and page, table, form, and report models.
+SmartFoundation.Database | The reference database project, including the schema, tables, views, functions, and stored procedures.
+P77 [Heading 2] 5.1 Operational Request Flow
+P78 [Normal] A typical operational request passes through the following stages:
+P79 [Normal] The request is received by the web application.
+P80 [Normal] The session, operational context, and permissions are validated.
+P81 [Normal] The appropriate application service is invoked.
+P82 [Normal] Stored-procedure parameters are prepared.
+P83 [Normal] The request is executed through the data-access layer.
+P84 [Normal] Result sets are processed and the page model or response is prepared.
+P85 [Normal] User permissions are applied to the actions available in the interface.
+P86 [Normal] The result is displayed, or an appropriate success, warning, or error message is returned.
+P87 [Heading 2] 5.2 Database
+P88 [Normal] The platform uses the DATACORE database in SQL Server. The current design uses centralized read and modification procedures that route operations to the appropriate functional procedures according to the page and action type. Stored procedures execute business rules, validate data, manage transactions, and return standardized results to the application layer.
+P89 [Heading 2] 5.3 Permission Management
+P90 [Normal] The interfaces rely on permissions retrieved from the database. These permissions control the display and execution of user actions, including add, update, delete, transfer, approval, and other functional operations. Hiding an action in the interface does not replace server-side and database validation; the current operational flow verifies permissions before modification operations are executed.
+P91 [Heading 1] 6. Key Technologies and Libraries
+TABLE 92
+Technology / Library | Version | Use
+.NET | 8 | Primary runtime platform for the application projects.
+ASP.NET Core MVC | 8 | Web application framework for controllers, views, requests, authentication, and sessions.
+SQL Server | — | Database engine for the DATACORE database and stored procedures.
+Microsoft.Data.SqlClient | 6.1.1 | Programmatic connectivity to SQL Server.
+Dapper | 2.1.66 | Execution of database calls and stored procedures, and processing of result sets.
+QuestPDF | 2025.12.1 | Generation of reports, correspondence, and PDF outputs within the platform.
+ExcelDataReader | 3.8.0 | Reading Excel files and processing imported data.
+Tailwind CSS | 4.3.3 | User-interface styling and visual layout.
+Alpine.js | 3.14.9 | Lightweight browser-side interactions.
+Font Awesome | Multiple | Visual icons used in the platform interface.
+Flowbite | 3.1.2 | Ready-to-use user-interface components integrated with Tailwind CSS.
+Flatpickr | 4.6.13 | Date-selection components used within platform forms and interfaces.
+DOMPurify | 3.0.11 | Sanitization of HTML content before rendering and reduction of unsafe content in the user interface.
+Chart.js | 4.4.1 | Generation of charts and visualizations used in dashboards and visual reports.
+Chart.js DataLabels Plugin | 2.2.0 | Display of values and labels directly on chart elements.
+jQuery | 3.7.1 | Support for browser-side interactions and selected user-interface components and plug-ins.
+Select2 | — | Enhanced selection controls and searchable drop-down lists.
+Toastr | 2.1.3 | Display of informational, success, warning, and notification messages to users.
+SheetJS / XLSX | 0.20.3 | Reading and processing Excel data within the browser.
+CodeMirror | 5.65.16 | Embedded text editor for displaying and editing formatted content in selected platform interfaces.
+Moment.js | 2.30.1 | Processing and formatting of date and time values within the browser.
+Moment Hijri | — | Support for processing and displaying Hijri dates within the platform interface.
+printThis | 2.0.0 | Printing selected sections of platform pages and interfaces.
+normalize.css | 3.0.2 | Normalization of baseline HTML rendering behavior across different browsers.
+Skeleton | 2.0.4 | Supporting styles for selected user-interface elements and layouts.
+P94 [Normal] Third-party components and software dependencies used within the scope of this release, including their associated licenses, were reviewed. No known issues were identified within the scope of the current review that would preclude their use in the delivered release. The applicable license terms for each component remain to be observed, and the detailed component and dependency inventory is retained in the Software Bill of Materials (SBOM).
+P96 [Heading 1] 7. Functional Scope
+P97 [Normal] The platform includes interconnected modules and pages supporting engineering and administrative activities. The principal completed operational domains included in Version 2.0.0 are:
+P98 [Normal] Housing, building, and unit data management.
+P99 [Normal] Resident and occupancy management, including handover and receipt procedures.
+P100 [Normal] Waiting-list, allocation, and status-change management.
+P101 [Normal] Meter, reading, and associated service management.
+P102 [Normal] Revenue management, financial audit, and precautionary deposits.
+P103 [Normal] Billing and related financial operations.
+P104 [Normal] User, permission, and menu management.
+P105 [Normal] Operational notifications and alerts.
+P106 [Normal] Reports, correspondence, printing, and export.
+P107 [Heading 1] 8. Handover Package Components
+P108 [Normal] The technical handover package includes:
+P109 [Normal] The application projects described in the Technical Architecture section.
+P110 [Normal] The solution file that groups the application and database projects.
+P111 [Normal] Application configuration files required for operation.
+P112 [Normal] Interface files and static resources.
+P113 [Normal] Font, style, and browser-side software files.
+P114 [Normal] Reporting and export components.
+P115 [Normal] The reference database project.
+P116 [Normal] Application dependency definition files.
+P117 [Heading 1] 9. Web Application Hosting Considerations
+P118 [Heading 2] 9.1 Server
+P119 [Normal] The technical elements required for the hosting environment include:
+P120 [Normal] A supported Windows Server operating system.
+P121 [Normal] Internet Information Services (IIS).
+P122 [Normal] The ASP.NET Core Hosting Bundle for .NET 8.
+P123 [Normal] ASP.NET Core Module for hosting the application behind IIS.
+P124 [Normal] Appropriate server security and operational updates.
+P125 [Normal] Processor, memory, and storage capacity suitable for the expected user count and data volume.
+P126 [Normal] Reliable network connectivity between the application and database servers.
+P127 [Normal] Final resource specifications shall be determined according to expected load, concurrent-user volume, and the availability level required for the hosting environment.
+P128 [Heading 2] 9.2 IIS Configuration
+P129 [Normal] Technical IIS configuration considerations include:
+P130 [Normal] Create a dedicated website for the platform.
+P131 [Normal] Create a dedicated Application Pool.
+P132 [Normal] Configure the Application Pool for ASP.NET Core hosting.
+P133 [Normal] Assign a dedicated service identity in accordance with least privilege.
+P134 [Normal] Set the deployment path and grant only the required file permissions.
+P135 [Normal] Enable HTTPS and install an appropriate production certificate.
+P136 [Normal] Configure the domain name and bind it to the website.
+P137 [Normal] Restrict TLS protocols and cipher suites in accordance with the applicable policy.
+P138 [Normal] Enable IIS logs and retain them in accordance with the logging policy.
+P139 [Normal] Prevent detailed errors from being displayed to users in production.
+P140 [Normal] Configure request limits and timeouts according to operational needs.
+P141 [Normal] Verify network and firewall rules between environment components.
+P142 [Heading 2] 9.3 Application Service Account
+P143 [Normal] When a dedicated service account is used to run the application, the following should be considered:
+P144 [Normal] Manage the account in accordance with the applicable policies.
+P145 [Normal] Grant only the minimum required permissions.
+P146 [Normal] Prevent interactive logon unless an approved need exists.
+P147 [Normal] Grant only the required database access.
+P148 [Normal] Restrict file-system permissions to the necessary runtime and log directories.
+P149 [Normal] Subject its credentials and rotation policy to the identity-management controls in force.
+P150 [Heading 1] 10. Database Considerations
+P151 [Normal] Technical considerations for the database environment include:
+P152 [Normal] Use a supported SQL Server version.
+P153 [Normal] Use an Edition that is appropriate and licensed for production.
+P154 [Normal] Provide a database named DATACORE.
+P155 [Normal] Provide reliable and secure connectivity from the application server to the database server.
+P156 [Normal] Use a service account with restricted permissions.
+P157 [Normal] Apply least privilege to the database.
+P158 [Normal] Restrict network access to the database port to authorized servers.
+P159 [Normal] Monitor connectivity, performance, capacity, and logs.
+P160 [Normal] Include the database in backup and recovery procedures.
+P161 [Normal] Windows Integrated Security is used in the current design. An alternative connection and authentication mechanism may be approved in the future if operational or security requirements so require, following review of the relevant configuration and controls.
+P162 [Normal] The reference environment used SQL Server 2019 for development and verification. The production version and Edition shall be determined in accordance with the licensing, support, and operational policies applicable to the hosting environment.
+P163 [Normal] The delivered database project is a reference for the structure of the version and does not replace verification of the actual database or the deployment plan appropriate to the production environment.
+P164 [Heading 2] 10.1 Database Encryption
+P165 [Normal] The current reference environment does not use Transparent Data Encryption (TDE) for the database. Determining, implementing, and verifying the mechanism used to encrypt data at rest in the production environment forms part of the preparation and approval of the final hosting environment.
+P166 [Normal] The competent information security authority, in coordination with the entity responsible for hosting, shall determine the approved encryption mechanism in accordance with its applicable policies, security requirements, and infrastructure, whether through TDE, storage-volume encryption, or another approved mechanism.
+P167 [Normal] The approved encryption mechanism shall be verified before the system is made available for final production operation.
+P168 [Heading 1] 11. Configuration and Secrets Management
+P169 [Normal] Technical controls associated with production configuration include:
+P170 [Normal] Configure the connection string for the hosting-environment servers.
+P171 [Normal] Do not include passwords or secrets in source code or configuration files.
+P172 [Normal] Apply the designated database connection and authentication mechanism after reviewing the relevant controls.
+P173 [Normal] Restrict configuration-file access to the service account and authorized users.
+P174 [Normal] Separate development and test settings from production settings.
+P175 [Normal] Do not enable development settings or detailed error pages in production.
+P176 [Normal] Review logging settings to prevent sensitive data from being logged.
+P177 [Normal] Manage certificates, keys, and secrets through the mechanisms used in the hosting environment.
+P178 [Heading 1] 12. Architectural Constraints and Decisions
+P179 [Heading 2] 12.1 Session Model
+P180 [Normal] The current version uses local sessions compatible with this operational model.
+P181 [Heading 2] 12.2 Content Security Policy
+P182 [Normal] Content Security Policy (CSP) has been implemented in the application and functionally reviewed. Some current interface components depend on compatibility settings required by the user-interface libraries in use.
+P183 [Normal] The current configuration represents an architectural compatibility decision within the existing structure. The policy should be reviewed again when the interface libraries are changed or the JavaScript components are redesigned.
+P184 [Heading 2] 12.3 Scalability and Availability
+P185 [Normal] Any transition to a high-availability model requires assessment of the following:
+P186 [Normal] Session storage.
+P187 [Normal] Load balancing.
+P188 [Normal] Shared data-protection keys.
+P189 [Normal] Shared storage where required.
+P190 [Normal] Service health-check mechanisms.
+P191 [Normal] Centralized monitoring.
+P192 [Normal] Disaster-recovery planning.
+P193 [Heading 1] 13. Backup and Recovery
+P194 [Normal] The platform's targeted operational objectives are:
+TABLE 195
+Indicator | Targeted Objective
+Recovery Point Objective (RPO) | 15 minutes
+Recovery Time Objective (RTO) | 1 hour
+P196 [Normal] Achievement of these objectives is to be verified through the backup and recovery policy and periodic testing applied in the hosting environment.
+P197 [Heading 2] 13.1 Proposed Operational Model
+P198 [Normal] The backup model may include:
+P199 [Normal] Full Backup.
+P200 [Normal] Differential Backup.
+P201 [Normal] Transaction Log Backup.
+P202 [Normal] Encryption of backups in accordance with the applicable policy.
+P203 [Normal] Transfer of backups to a separate secure storage location.
+P204 [Normal] Monitoring backup success.
+P205 [Normal] Recording and resolving failures.
+P206 [Normal] Defining retention periods in accordance with operational and regulatory requirements.
+P207 [Normal] Periodic restore testing.
+P208 [Normal] The current reference environment uses the FULL Recovery Model. Production configuration should be checked for consistency with the transaction-log backup schedule and the targeted operational objectives.
+P209 [Heading 2] 13.2 Restore Testing
+P210 [Normal] Periodic restore testing (Restore Drill) should verify the following:
+P211 [Normal] Backup integrity.
+P212 [Normal] Database recoverability.
+P213 [Normal] The ability to meet the targeted RPO and RTO.
+P214 [Normal] Clarity of recovery and escalation procedures.
+P215 [Normal] The integrity of application, configuration, and certificate recovery steps.
+P216 [Normal] Documentation of test results and corrective actions where required.
+P217 [Heading 1] 14. Monitoring and Operations Considerations
+P218 [Normal] Proposed production-monitoring elements include:
+P219 [Normal] Web application availability.
+P220 [Normal] IIS and Application Pool status.
+P221 [Normal] Processor and memory utilization.
+P222 [Normal] Disk capacity and growth rates.
+P223 [Normal] Application connectivity to the database.
+P224 [Normal] SQL Server performance and resource consumption.
+P225 [Normal] Backup success.
+P226 [Normal] Application errors.
+P227 [Normal] IIS logs.
+P228 [Normal] System logs and security events.
+P229 [Normal] Logon attempts and security-related events.
+P230 [Normal] HTTPS certificate validity and approaching expiry.
+P231 [Normal] Response time and performance indicators.
+P232 [Normal] Log retention periods and protection.
+P233 [Normal] Escalation channels, response times, and priority levels shall be defined in the operational procedures applied in the hosting environment.
+P234 [Heading 1] 15. Logging and Log Management
+P235 [Normal] Technical controls related to logging and log management include:
+P236 [Normal] Enable IIS logs and enable application logs at a level appropriate for production.
+P237 [Normal] Avoid logging passwords, session data, or sensitive information.
+P238 [Normal] Protect log files from modification or unauthorized access.
+P239 [Normal] Configure retention in accordance with the applicable policies.
+P240 [Normal] Synchronize time across application servers, the database, and monitoring components.
+P241 [Normal] Monitor recurring errors and unusual patterns.
+P242 [Normal] Make logs available to authorized users during incident investigations.
+P243 [Normal] Apply log rotation to prevent storage exhaustion.
+P244 [Heading 1] 16. Pre-Handover Security Verification
+P245 [Normal] Proactive security verification activities were performed before handover to improve the readiness of the current version for acceptance testing. Secure coding practices and controls relevant to common web-application risks were considered throughout the development of this release, including authentication, authorization, session management, input validation, error handling, and protection of sensitive operations, with reference to the risk categories identified in the OWASP Top 10. This review does not constitute a claim of full compliance with all OWASP guidance.
+P246 [Heading 2] 16.1 Absence of Artificial Intelligence Components from the Delivered Release
+P247 [Normal] The system included, during earlier stages of development, components and functions associated with a smart assistant and artificial intelligence technologies. Before preparation of the version being handed over, these components were completely removed from the application, database, and related files.
+P248 [Normal] The final handover copy was reviewed to verify that the system-owned source code, project files, and database objects associated with the delivered version do not contain operational components, integrations, or functions that depend on artificial intelligence systems or models.
+P249 [Heading 2] 16.2 Scope and Responsibility for Security Verification
+P250 [Normal] The current project team does not include an employee specialized in cybersecurity. Accordingly, the security verification activities described in this section were performed internally by the development team as proactive technical efforts intended to improve the quality and security of the release and, to the extent reasonably possible, verify the integrity of the application prior to handover.
+P251 [Normal] These efforts included tests and checks using the tools and methodologies available to the development team. They do not constitute an independent security audit or final security accreditation issued by a specialized cybersecurity authority.
+P252 [Normal] Accordingly, responsibility for performing final security acceptance testing, independently verifying the results of the checks performed, conducting any additional security tests deemed necessary, and granting final security approval before the system is operated in production or connected to the network remains with the competent information security authority and the entity responsible for hosting, in accordance with their approved policies and procedures.
+P253 [Normal] If testing by the competent authority identifies any security observations or vulnerabilities relating to the source code or application, the Engineering Administration development team shall address observations falling within its area of responsibility, after which the relevant verification shall be repeated in accordance with the approved procedures prior to final operation.
+P254 [Heading 2] 16.3 Application Security and Secure Development Controls
+P255 [Normal] During development of the current release, controls and practices relevant to web application security and secure development were considered within the capabilities and scope of the development team. The review covered authentication, authorization, session management, input validation, protection of sensitive operations, error handling, configuration management, and logging.
+P256 [Normal] The security verification activities described below were also performed, including Static Application Security Testing (SAST), Software Composition Analysis (SCA), Software Bill of Materials (SBOM), Dynamic Application Security Testing using OWASP ZAP, manual security verification, and OWASP ASVS 5.0 alignment.
+P257 [Normal] The results shown in the following table constitute a summary of the verification activities performed by the development team on the version being handed over. They do not constitute independent security accreditation and do not replace the testing and approval of the competent information security authority and the entity responsible for hosting.
+TABLE 258
+Test | Result | Summary
+Static Application Security Testing
+SAST | PASS | Static application security testing was performed within the scope of the version being handed over, and the final assessment recorded Quality Gate = PASS.
+Software Composition Analysis
+SCA | PASS | NuGet and npm dependencies were assessed within the delivered release scope. OWASP Dependency-Check reported zero unsuppressed findings and 24 suppressed findings. npm audit reported four Low-severity findings, with remediation or formal risk acceptance remaining pending. Detailed results and limitations are documented in Appendix B.
+Software Bill of Materials
+SBOM | COMPLETED | An npm inventory containing 197 components was generated in CycloneDX JSON 1.5 format. A separate JSON-based NuGet inventory containing 38 unique packages across four .NET projects was also generated. SHA-256 hashes were recorded for both artifacts. The SBOM is a component inventory and not an independent vulnerability assessment.
+Dynamic Application Security Testing
+DAST / OWASP ZAP | PASS WITHIN TESTED SCOPE | Documented passive security scanning was performed using OWASP ZAP within a defined operational scope. The report recorded zero High, four Medium, and three Informational alerts. Authenticated active scanning was attempted but not completed due to session-management instability. The results do not constitute a comprehensive penetration test.
+Manual Security Verification | PASS | Manual tests were performed for representative security controls, and the executed scenarios produced the expected results within the tested scope.
+OWASP ASVS 5.0 Alignment | COMPLETED WITHIN ASSESSED SCOPE | A reference alignment of controls to OWASP ASVS 5.0 was prepared within the scope of the assessment performed.
+P260 [Normal] Within the scope of the verification conducted by the development team, Interactive Application Security Testing (IAST) could not be performed because no suitable free or open-source tool was available that adequately supports the application’s technical environment and meets the required testing level. This test is therefore to be performed by the responsible authority, or a party designated by it, as part of the verification and acceptance procedures before final hosting. If any security observations or vulnerabilities are identified as a result of this testing, the development team shall address them and perform the necessary re-verification before final hosting and operational approval.
+P261 [Normal] The specified pre-handover security verification activities were completed within the scope of Version 2.0.0, and the tests performed recorded the results shown above. These results reflect the version, scope, and environment at the time of testing and do not automatically extend to subsequent updates, modifications, or operating-environment changes. The need to repeat appropriate verification activities in the future shall be determined according to the nature and scope of the change and the requirements and procedures approved at that time.
+P262 [Heading 1] 17. Post-Deployment Verification and Acceptance Procedures
+P263 [Normal] Following deployment of the platform to the actual hosting environment, verification and acceptance procedures include the following:
+P264 [Heading 2] 17.1 Server and Connectivity
+P265 [Normal] Verify that the website is running through IIS.
+P266 [Normal] Verify that the Application Pool is running under the designated identity.
+P267 [Normal] Verify the domain name and DNS.
+P268 [Normal] Verify connectivity to the DATACORE database.
+P269 [Normal] Verify firewall rules.
+P270 [Normal] Verify file and directory permissions.
+P271 [Normal] Verify that detailed error information is not displayed to users.
+P272 [Heading 2] 17.2 HTTPS and Security
+P273 [Normal] Verify the production certificate and trust chain.
+P274 [Normal] Verify the HTTPS binding.
+P275 [Normal] Verify TLS protocols and cipher suites.
+P276 [Normal] Verify HTTP-to-HTTPS redirection where prescribed.
+P277 [Normal] Verify security headers.
+P278 [Normal] Verify cookie attributes in production.
+P279 [Normal] Verify Content Security Policy.
+P280 [Normal] Perform dynamic security testing against the production address within the defined acceptance scope.
+P281 [Normal] Perform authentication, authorization, and session tests.
+P282 [Normal] Verify protection for state-changing requests.
+P283 [Normal] Verify that configuration files or sensitive information are not exposed.
+P284 [Normal] Verify implementation of the approved database and data-at-rest encryption mechanism in accordance with the policy and mechanism approved by the competent information security authority and the entity responsible for hosting.
+P285 [Heading 2] 17.3 Functional Verification
+P286 [Normal] Log in and log out.
+P287 [Normal] Load menus and permissions.
+P288 [Normal] Perform read, add, update, and delete operations according to permissions.
+P289 [Normal] Verify core functions of the operational modules.
+P290 [Normal] Verify financial-system functions.
+P291 [Normal] Verify housing functions.
+P292 [Normal] Verify billing and meter functions.
+P293 [Normal] Verify reporting, printing, and export.
+P294 [Normal] Verify notifications.
+P295 [Normal] Verify authorized import functions when used.
+P296 [Normal] Verify functional and error messages.
+P297 [Heading 2] 17.4 Operations
+P298 [Normal] Verify IIS and application event logging.
+P299 [Normal] Verify monitoring-platform integration.
+P300 [Normal] Verify alerts and escalation.
+P301 [Normal] Perform an initial backup.
+P302 [Normal] Test recovery in accordance with the defined plan.
+P303 [Normal] Verify storage-capacity monitoring.
+P304 [Normal] Document the acceptance result and service commencement date.
+P305 [Heading 1] 18. Handover Readiness Statement
+P306 [Normal] Based on the verification activities performed for the current version:
+P307 [Normal] The solution projects were verified to build successfully.
+P308 [Normal] A publish output was successfully produced.
+P309 [Normal] The database project was verified to build successfully using its designated build tools.
+P310 [Normal] The functional scope of the version was verified.
+P311 [Normal] The specified pre-handover security verification activities were performed.
+P312 [Normal] Hosting and operational considerations and post-deployment acceptance procedures were documented.
+P313 [Normal] Hosting-related architectural constraints and decisions were documented.
+P314 [Normal] Backup, recovery, and monitoring considerations were identified.
+P315 [Normal] Based on the verification results for Version 2.0.0, the platform is ready to proceed to hosting-environment preparation and functional, operational, and security acceptance procedures within the scope of this version, following completion of the necessary approvals in accordance with the approved procedures.
+P316 [Normal] The platform may be developed, expanded, and supported in the future when approved in accordance with the governing procedures. Future changes are subject to impact assessment, and the appropriate testing and acceptance procedures shall be determined according to the nature of the change and the requirements and procedures approved at that time.
+P317 [Heading 2] 18.1 Security Observations and Future Updates
+P318 [Normal] If any security observations or vulnerabilities are identified during acceptance testing or security assessments conducted by the competent information security authority or the entity responsible for hosting, the Engineering Administration development team shall address observations falling within the scope of the source code and application, implement the necessary changes, and perform re-verification in coordination with the competent authority.
+P319 [Normal] Future system updates and modifications shall also be subject to the entity's approved procedures and approvals, including notification of the Information Security Department and obtaining the necessary approvals before applying updates to the operational environment whenever required under the governing procedures.
+P324 [Heading 1] 19. Development Team
+TABLE 326
+General No | Name | #
+60014016 | Grade 10 \ Sami Mohammed Alamri | 1
+60014009 | Grade 10 \ Amer Saeed Mohammed Al Obead | 2
+60013508 | Grade 09 \ Khalied Tami Ali Alshahrani | 3
+60014019 | Grade 09 \ Abdulaziz Farhan Yahya Al-Faifi | 4
+60014020 | Grade 09 \ Abdullah Ahmed Hassan Al-Maliki | 5
+60014017 | Grade 09 \ Abdulrahman Saeed Jaber Al-Qahtani | 6
+65000007 | Grade 09 \ Abdullah Hadi Ahmed Asiri | 7
+60040717 | Grade 08 \ Meshal Mansour Meshal Al-Otaibi | 8
+63100004 | Grade 08 \ Fahd Sayyaf Muflih Al-Shahrani | 9
+60040822 | Grade 08 \ Moayad Faisal Jamil Hattab | 10
+P329 [Heading 1] 20. Contact Information
+P330 [Normal] For inquiries and contact with the project team:
+P331 [Normal] Grade 10 / Sami Mohammed Alamri
+P332 [Normal] Mobile: 0508883375
+P333 [Normal] Email: SAMIALAMRI@OUTLOOK.COM
+P336 [Heading 1] Appendix A Static Application Security Testing Evidence
+P337 [Normal] A documented evidence annex for the SonarQube Community scan of the SmartFoundation delivery release, based on screenshots and the verification summary supplied by the development team. PASS — Quality Gate: Passed Recorded result within the analyzed source-code scope.
+P338 [Normal] Source-file hash differences: 0. Source files compared: 1,126. New issues: 0. Open security issues: 0.
+P339 [Heading 2] Test Identification
+P340 [Normal] Project SmartFoundation-Final-Release-20261114
+P341 [Normal] Assigned quality gate SmartFoundation Quality Gate
+P342 [Normal] Source analysis timestamp in summary 2026-11-14 14:31:28 UTC
+P343 [Normal] Last successful background task 14 Nov 2026 — 5:33:13 PM
+P344 [Normal] Delivery source C:\Delivery\SmartFoundation-Release
+P345 [Normal] Analyzed copy C:\Delivery_2026_11\SmartFoundation-Final-Sonar-20261114
+P346 [Heading 2] Interpreting the Result
+P347 [Normal] The project Quality Gate reports Passed, and the Overall Code view shows zero open security issues. The gate's conditions apply to New Code only; passing does not establish comprehensive test coverage or the absence of other code-quality findings.
+P348 [Normal] Evidence references: E01 gate settings, E02 analysis task, E03 overall security, and E04 new-code results.
+P349 [Normal] Development-team evidence within the tested scope; not independent cybersecurity accreditation.
+P350 [Heading 2] E01 Quality Gate Settings and Project Assignment
+P351 [Normal] The screenshot confirms the gate's name, its New Code conditions and the assigned project.
+P352 [Normal] Full original SonarQube screenshot (E01)
+P354 [Normal] Enlarged detail from the same screenshot (reported values unchanged).
+P356 [Normal] Development-team evidence within the tested scope; not independent cybersecurity accreditation.
+P357 [Heading 2] E02 Latest Successfully Completed Analysis Task
+P358 [Normal] The Background Tasks page shows the latest task completed successfully on 14 November 2026 at 5:33:13 PM.
+P359 [Normal] Full original SonarQube screenshot (E02)
+P361 [Normal] Enlarged detail from the same screenshot (reported values unchanged).
+P363 [Normal] Development-team evidence within the tested scope; not independent cybersecurity accreditation.
+P364 [Heading 2] E03 Security Results Across the Entire Codebase
+P365 [Normal] The Overall Code page shows Security = 0 while other quality indicators remain visible.
+P366 [Normal] Full original SonarQube screenshot (E03)
+P368 [Normal] Enlarged detail from the same screenshot (reported values unchanged).
+P370 [Normal] Development-team evidence within the tested scope; not independent cybersecurity accreditation.
+P371 [Heading 2] E04 New Code Results and Quality Gate Success
+P372 [Normal] The New Code page shows Quality Gate = Passed, New Issues = 0 and Security Hotspots = 0.
+P373 [Normal] Full original SonarQube screenshot (E04)
+P375 [Normal] Enlarged detail from the same screenshot (reported values unchanged).
+P377 [Normal] Development-team evidence within the tested scope; not independent cybersecurity accreditation.
+P378 [Heading 2] Evidence Summary and Criteria Mapping
+P379 [Heading 2] Quality Gate Conditions — New Code Only
+P380 [Normal] Metric Failure threshold
+P381 [Normal] Issues Greater than 0
+P382 [Normal] Security hotspots reviewed Less than 100%
+P383 [Normal] Coverage Less than 80%
+P384 [Normal] Duplicated lines Greater than 15%
+P385 [Normal] Recorded result within the analyzed source-code scope.
+P386 [Heading 2] Additional Indicators Visible in the Results
+P387 [Normal] Overall Code metric Displayed value
+P388 [Normal] Open security issues 0
+P389 [Normal] Open reliability issues 452
+P390 [Normal] Open maintainability issues 515
+P391 [Normal] Test coverage 0.0%
+P392 [Normal] Duplicated lines 16.9%
+P393 [Heading 2] Evidence Scope and Independence
+P394 [Normal] No new code scan was performed to prepare this annex; it organizes the submitted evidence.
+P395 [Normal] The 1,126 matching source-file result comes from the development team's SHA-256 comparison summary. Individual digests are not reproduced in this annex.
+P396 [Normal] Scanner warnings were previously discussed in the documentation context; this annex does not certify that every source file is defect-free.
+P397 [Normal] The 14:31:28 UTC summary timestamp and 5:33:13 PM background-task completion time refer to different displayed records.
+P398 [Normal] SAST does not replace DAST, IAST or final production security acceptance.
+P399 [Heading 2] Evidence Package Contents
+P400 [Normal] This annex, original screenshot references E01–E04, the verification summary, technical notes, original package files and an updated SHA-256 checksum index.
+P401 [Normal] The earlier SHA256SUMS.txt self-checksum issue was corrected by excluding the index from hashing itself.
+P402 [Normal] Reference: Technical and Operational Handover Document v2.0.0, Section 16.3 — 15 November 2026.
+P403 [Heading 1] Appendix B Software Composition Analysis Report
+P404 [Normal] SmartFoundation — Delivery Release · 15 November 2026
+P405 [Normal] Evidence-based technical handover report
+P406 [Normal] PASS within the assessed scope — residual-risk acceptance pending
+P407 [Normal] This report documents the OWASP Dependency-Check 13.0.0 assessment of the delivery release, scoped suppressions, and the separate npm audit evidence. Zero unsuppressed findings is not a claim of zero vulnerabilities across the application.
+P408 [Heading 2] Executive summary
+TABLE 409
+Dependencies analyzed | 285
+Unsuppressed findings | 0
+Suppressed findings | 24
+Analysis exceptions | 0
+Remaining npm Low findings | 4
+P411 [Heading 2] Release identity and scan scope
+TABLE 412
+Assessed release | C:\Delivery\SmartFoundation-Release
+Authoritative development source | C:\Projects\SmartFoundation
+Scanner | OWASP Dependency-Check 13.0.0
+Report project identifier | SmartFoundation-SCA-FinalDelivery-20261115
+Report timestamp UTC | 2026-11-14T23:15:04.104118700Z
+NVD data last modified UTC | 2026-11-14T16:17:04Z
+JSON report SHA-256 | 4DEC7FFAF24AB704253E8A51589A4346C93EE2FF929CFEB98A67494A2E7563C1
+P414 [Heading 2] Scanner configuration and scope limitations
+P415 [Normal] Scan target: C:\Delivery\SmartFoundation-Release; enabled analyzers examined identifiable JavaScript and .NET components.
+P416 [Normal] Excluded paths: **/bin/Debug/**, **/obj/**, **/node_modules/**, **/.git/**, **/bin/**/package-lock.json. The project-level package-lock.json was analyzed.
+P417 [Normal] Enabled: Node Package, Assembly, RetireJS, NVD and Suppression analyzers.
+P418 [Normal] Disabled in this OWASP run: NodeAudit, YarnAudit, PnpmAudit, OSS Index, Central; --noupdate was used. Thus the separate npm audit evidence remains necessary, and this report does not establish independent NuGet auditing.
+P419 [Normal] Historical suppression totals changed across scans as CPE matches varied. Only the latest attached JSON and corresponding log are authoritative for the stated metrics.
+P420 [Heading 2] Finding review and suppression accounting
+P421 [Normal] The 24 suppressed findings are finding instances, not 24 unique vulnerabilities; the latest JSON contains 12 distinct CVE IDs among the suppressed instances. Their distribution is:
+TABLE 422
+Component | Suppressed instances | Rationale / evidence limits
+Azure.Core.dll | 2 | Azure SDK CPE attribution and affected-range review.
+Azure.Identity.dll | 2 | Detected version 1.14.2; affected package/version mapping reviewed.
+System.ClientModel.dll | 4 | Different product than Azure.Identity; false automated product match under review.
+zlib1.dll (x64) | 8 | x64: prior zlibVersion() runtime evidence indicated 1.3.1; exact binary SHA-256 recorded.
+zlib1.dll (x86) | 8 | x86: embedded 1.3.1 version and static export evidence only; runtime proof is unavailable.
+P424 [Normal] Unused supplemental CPE suppressions: The final log reports two supplemental CPE suppression rules with zero matches. Do not credit those rules for the passing result or count them as active suppressed findings. The effective suppression path in the scan log is under AppData; archive that exact file plus the edited working copy, and document hash agreement/differences.
+P425 [Heading 2] Independent npm audit and clean-install validation
+P426 [Normal] npm audit reported four Low findings in the dependency chain deepmerge / @rollup/plugin-node-resolve / flowbite-datepicker / flowbite. npm audit fix --force was not used because it would introduce a breaking change. These four findings are not covered by the OWASP zero-unsuppressed metric, since NodeAudit was disabled there.
+P427 [Normal] An isolated npm ci --ignore-scripts run reported 158 packages installed, with @humanfs/core 0.19.2, @humanfs/node 0.16.8, and @humanfs/types 0.15.0 all matching the lockfile. The delivery tree’s pre-existing node_modules directory remained out of sync and was not altered. This proves clean-install feasibility for the specified packages, not that the stale directory has been reconciled.
+P428 [Heading 2] Remediation synchronization and provenance
+P429 [Normal] Six SCA-related files were hash-compared from the original authoritative source to each of three copies, producing 18/18 SHA-256 matches at the verification time. The set covers package.json, package-lock.json, two DOMPurify builds, moment.min.js and reportDesigner.js. Recompute release hashes after any later synchronization.
+P430 [Heading 2] Open risks and evidentiary boundaries
+P431 [Normal] Formal owner acceptance of the four npm Low findings is not yet demonstrated.
+P432 [Normal] For x86 zlib, version evidence is static, not runtime-validated. The UNTGZ_FOUND=0 check was scoped to SmartFoundation.Mvc and does not alone demonstrate that every MiniZip-related attack surface is absent.
+P433 [Normal] Zero unsuppressed findings after applying suppressions is not a claim of zero vulnerabilities. Preserve raw findings and the effective suppression rules.
+P434 [Normal] SCA is not a substitute for SAST, DAST, penetration testing, or a separate complete NuGet validation.
+P435 [Normal] The npm clean install disabled lifecycle scripts; the exercise does not prove a full build or application runtime test.
+P436 [Normal] If application files changed following the assessed snapshot, recompute release hashes and reassess attribution.
+P437 [Heading 2] Assessment outcome and handover condition
+P438 [Normal] Technical reviewed SCA status: PASS within the defined scan scope — 285 dependencies, zero unsuppressed CVE instances, 24 suppressed instances and zero analysis exceptions. Administrative closure remains conditional on archiving the actual effective suppressions, verifying release provenance, and documenting owner disposition for the four remaining npm Low risks and evidence limitations. This is not an unconditional security certification.
+P439 [Heading 2] Evidence inventory
+TABLE 440
+01_Reports | Arabic and English reports (PDF and editable HTML).
+02_Final_Scan | Final HTML/JSON/SARIF scan outputs and debug log. JSON is the authoritative quantitative result.
+03_Raw_Baseline_Experimental | Earlier unsuppressed experimental baseline: 287 dependencies, 24 findings; not the final release result.
+04_NPM_Evidence | Independent npm audit raw UTF-16 JSON; clean-install log will be collected by the install script.
+05_Guides | Detailed evidence descriptions, Q&A and risk disposition guide.
+06_Configuration | Actual effective and working-copy suppression XMLs and scan script, copied from the user device at install time.
+07_Integrity | Packaged-file SHA-256 manifest; local release hash snapshot generated during installation.
+08_Scripts | PowerShell installer to place and verify evidence without modifying source project files.
+P442 [Heading 2] Reviewer talking points
+P443 [Normal] Why do 0 and 24 coexist? Zero unsuppressed results; 24 separate suppressed instances retained with hashes.
+P444 [Normal] Are npm risks closed? Four Low results remain pending owner decision.
+P445 [Normal] Was delivery node_modules fixed? No; a separate clean installation was verified.
+P446 [Normal] Did new CPE rules make the scan pass? No; the latest log records zero matches for both.
+P447 [Normal] Was x86 zlib runtime-proven? No; x86 version evidence is static only.
+P448 [Normal] Version 1.0 · 15 November 2026 · Figures are bounded to the final attached artifacts and locally installed evidence.
+P449 [Heading 1] Appendix C — Software Bill of Materials (SBOM) Evidence
+P450 [Normal] Platform: SmartFoundation
+P451 [Normal] Handover Version: 2.0.0
+P452 [Normal] Verification Date: 15 November 2026
+P453 [Normal] Status: COMPLETED — Within the Defined Inventory Scope
+P454 [Heading 2] 1. Purpose
+P455 [Normal] The Software Bill of Materials (SBOM) was prepared to document identifiable third-party software components and dependencies associated with the delivered release, supporting component traceability, version management, and future security reassessment.
+P456 [Normal] The inventory was prepared for the reference delivery at C:\Delivery\SmartFoundation-Release.
+P457 [Heading 2] 2. Inventory Scope and Methodology
+TABLE 458
+Ecosystem | Method | Result
+npm | CycloneDX JSON 1.5 | 197 software components
+NuGet | JSON inventory generated using dotnet list package --include-transitive --no-restore | 38 unique packages across four .NET projects
+P460 [Normal] The NuGet inventory covers SmartFoundation.Mvc, SmartFoundation.Application, SmartFoundation.DataEngine, and SmartFoundation.UI, including reported direct and transitive dependencies.
+P461 [Normal] The NuGet artifact is a standalone JSON package inventory, not a CycloneDX-formatted BOM. These counts do not establish exhaustive coverage of native binaries, infrastructure services, or other components outside the inventory scope.
+P462 [Heading 2] 3. Evidence Files and Integrity Verification
+P463 [Normal] npm inventory: SmartFoundation_NPM_CycloneDX_SBOM.json
+P464 [Normal] SHA-256:
+P465 [Normal] 1CF4E47207CB3E95F424F41C37B7249139E0DF509BA89C17206A74102B1B0E70
+P466 [Normal] NuGet inventory: SmartFoundation_NuGet_Inventory.json
+P467 [Normal] SHA-256:
+P468 [Normal] 032098F3D33D02B6706366178F112A55144D502FFCAC572CB615BCD40F88D9A6
+P469 [Normal] The recorded SHA-256 values were verified against the supplied inventory files and can be used to validate the integrity of the delivered evidence.
+P470 [Heading 2] 4. Relationship to Software Composition Analysis
+P471 [Normal] The SBOM is a component inventory and does not independently establish whether the inventoried packages contain vulnerabilities.
+P472 [Normal] Vulnerability assessment results from OWASP Dependency-Check and npm audit are documented separately in Appendix B — Software Composition Analysis. Completion of the SBOM does not imply that all residual SCA findings have been resolved or accepted.
+P473 [Heading 2] 5. Scope Limitations and Maintenance
+P474 [Normal] The inventory is limited to dependencies identified through the examined project and package-management artifacts. Manually supplied binaries, external runtime components, and infrastructure services may require supplementary inventory procedures.
+P475 [Normal] Any changes to package versions, dependency declarations, or the delivery release should trigger inventory regeneration and renewed SHA-256 verification.
+P476 [Heading 2] 6. Assessment Outcome
+P477 [Normal] COMPLETED WITHIN INVENTORIED SCOPE
+P478 [Normal] The npm and NuGet inventories were generated, retained, and integrity-verified. These artifacts support dependency transparency and subsequent security reviews but do not constitute an independent vulnerability assessment or final security accreditation.
+P479 [Heading 1] Appendix D — Dynamic Application Security Assessment
+P480 [Normal] SmartFoundation — Security Assessment · 2026
+P481 [Normal] OWASP ZAP 2.17.0
+P482 [Normal] Dynamic Application Security Assessment — Dynamic Application Security Testing — Findings Summary
+P483 [Normal] A professional executive summary of the findings recorded in the original OWASP ZAP report. It presents alerts associated with SmartFoundation, clearly defines assessment limitations and follow-up actions, and omits sensitive raw request and response data.
+P484 [Normal] 15 November 2026
+P485 [Normal] https://host.docker.internal:7114
+P486 [Normal] Passive DAST + Authenticated Browsing
+TABLE 487
+High-severity alerts | 0
+Medium-severity alerts | 4
+Low-severity alerts | 0
+Informational alerts | 3
+P489 [Heading 2] 01 Executive Summary
+P490 [Normal] This document is based on an OWASP ZAP 2.17.0 report dated 15 November 2026. The activities included browsing accessible application pages after authentication and passive analysis of requests and responses. Attempts to run an authenticated Active Scan were not completed because of session-management instability in the testing tool.
+P491 [Normal] Interpretation boundary: The absence of High-severity alerts in the recorded results does not establish that the application is free of vulnerabilities. This is a limited passive assessment summary, not a comprehensive penetration-test report or evidence of a successful active scan.
+P492 [Heading 2] 02 Scope and Assessment Limitations
+P493 [Normal] What Was Observed
+P494 [Normal] Operational pages responded through a ZAP-proxied browser. Security headers, the CSP, HTML comments, and session-management indicators were observed. The seven alerts presented here were extracted from the source report’s Alert Details section.
+P495 [Normal] What Was Not Completed or Established
+P496 [Normal] The Authenticated Active Scan was not completed. These results also do not establish that SQL injection, XSS exploitation, or authorization bypass was tested conclusively. Separate targeted testing is required.
+P497 [Normal] The raw ZAP report contained extensive request and response sections with sensitive data. Those sections have been omitted from this presentation copy, and URL query parameters have been masked. Insights relating to external sites have also been excluded from this summary.
+P498 [Heading 2] Detailed Findings / Alert findings
+P499 [Normal] 4 Medium · 3 Informational
+P500 [Heading 2] 01 CSP: Wildcard Directive
+P501 [Normal] Medium — Passive detection rule · OWASP ZAP
+P502 [Normal] Observation Summary
+P503 [Normal] The CSP permits broadly defined HTTPS sources in several directives, providing weaker restrictions than a specific allowlist of trusted origins.
+P504 [Normal] Affected Pages (Sensitive Parameters Omitted)
+P505 [Normal] /Home
+P506 [Normal] Recommended Follow-up
+P507 [Normal] Review actual content sources and narrow the allowlist after compatibility testing. No successful exploitation has been demonstrated.
+P508 [Heading 2] 02 CSP: script-src unsafe-eval
+P509 [Normal] Medium — Passive detection rule · OWASP ZAP
+P510 [Normal] Observation Summary
+P511 [Normal] The script-src directive permits unsafe-eval.
+P512 [Normal] Affected Pages (Sensitive Parameters Omitted)
+P513 [Normal] /Home
+P514 [Normal] Recommended Follow-up
+P515 [Normal] This documented risk was previously accepted because of the Alpine.js dependency. Retain the risk-acceptance record and reassess it if the library or architecture changes.
+P516 [Heading 2] 03 CSP: script-src unsafe-inline
+P517 [Normal] Medium — Passive detection rule · OWASP ZAP
+P518 [Normal] Observation Summary
+P519 [Normal] The script-src directive permits inline JavaScript execution.
+P520 [Normal] Affected Pages (Sensitive Parameters Omitted)
+P521 [Normal] /Home
+P522 [Normal] Recommended Follow-up
+P523 [Normal] Assess a transition to nonces, hashes, or external script files. Do not remove the setting without functional compatibility testing.
+P524 [Heading 2] 04 CSP: style-src unsafe-inline
+P525 [Normal] Medium — Passive detection rule · OWASP ZAP
+P526 [Normal] Observation Summary
+P527 [Normal] The style-src directive permits inline CSS styles.
+P528 [Normal] Affected Pages (Sensitive Parameters Omitted)
+P529 [Normal] /Home
+P530 [Normal] Recommended Follow-up
+P531 [Normal] Identify UI components that depend on this setting and consider restricting it incrementally after interface testing.
+P532 [Heading 2] 05 Information Disclosure - Suspicious Comments
+P533 [Normal] Informational — Passive detection rule · OWASP ZAP
+P534 [Normal] Observation Summary
+P535 [Normal] ZAP detected HTML comments containing words that may be sensitive in context. The presence of comments alone does not demonstrate disclosure of confidential information.
+P536 [Normal] Affected Pages (Sensitive Parameters Omitted)
+P537 [Normal] /ControlPanel/Permission, /ElectronicBillSystem/AllMeterRead, /ElectronicBillSystem/MeterReadForOccubentAndExit, /Home (+5 more)
+P538 [Normal] Recommended Follow-up
+P539 [Normal] Review the comments identified in the source report and remove unnecessary internal details, if present.
+P540 [Heading 2] 06 Session Management Response Identified
+P541 [Normal] Informational — Passive detection rule · OWASP ZAP
+P542 [Normal] Observation Summary
+P543 [Normal] ZAP identified session-token names in responses. This is an informational alert and does not, by itself, establish a session-management vulnerability.
+P544 [Normal] Affected Pages (Sensitive Parameters Omitted)
+P545 [Normal] /IncomeSystem/FinancialAuditForExtendAndEvictions, /HousingCommandCenterDashboard/Launch, /Login/CheckLogin, /crud/update
+P546 [Normal] Recommended Follow-up
+P547 [Normal] Verify Secure, HttpOnly, SameSite, and session lifetime in a separate assessment. Do not disclose token values.
+P548 [Heading 2] 07 User Controllable HTML Element Attribute (Potential XSS)
+P549 [Normal] Informational — Passive detection rule · OWASP ZAP
+P550 [Normal] Observation Summary
+P551 [Normal] ZAP identified user-controlled parameters that may influence HTML element attributes. This warrants review but is not evidence of a successful XSS exploit.
+P552 [Normal] Affected Pages (Sensitive Parameters Omitted)
+P553 [Normal] /ElectronicBillSystem/AllMeterRead, /Housing/HousingExit, /IncomeSystem/FinancialAuditForExtendAndEvictions
+P554 [Normal] Recommended Follow-up
+P555 [Normal] Review output encoding and parameter validation on the listed pages. Targeted testing is required to determine whether exploitation is possible.
+P556 [Heading 2] 03 Interpretation and Next Steps
+P557 [Normal] All four Medium-severity findings concern Content-Security-Policy settings. Acceptance of the unsafe-eval risk was previously documented for Alpine.js compatibility; that decision does not automatically extend to unsafe-inline or overly broad source allowances.
+P558 [Normal] The informational alerts require contextual review; none should be interpreted as a confirmed exploit without additional evidence.
+P559 [Normal] For formal delivery, retain the original ZAP report in a restricted-access evidence repository. This presentation copy should be used for review and display only, subject to validation of finding classifications and responsible security decisions.
+P560 [Normal] SmartFoundation · Security evidence · Prepared from OWASP ZAP output — Presentation summary — no raw HTTP requests/responses included
+P561 [Normal] Original report SHA-256: 8B6E4BA1139EF04D73EBCA13BAEAA1FB77551039183DD5300E83E786A89AA6F4
+P562 [Heading 1] Appendix E — Manual Security Verification
+P563 [Normal] Manual Security Verification — Evidence Register
+P564 [Normal] Supporting annex to Technical and Operational Handover Document v2.0.0, section 16.3.
+P565 [Normal] 4 selected scenarios — HTTPS — localhost:7114 — 15 Nov 2026 observation date
+P566 [Normal] Overall observation: The sampled requests exhibited the expected denial behavior in four scenarios. These outcomes apply only to the tested pages, users, and request patterns. They are not proof of complete penetration-test coverage or a full permission/file access review.
+P567 [Heading 2] 1. Scenario-level results
+TABLE 568
+ID | Scenario | Observed behavior | Assessment and limitation
+TEST-01 | Visit /Housing/HousingExtend without authentication. | HTTP 302 redirect to Login with ReturnUrl. | PASS — sample: Anonymous access to the selected page was blocked.
+TEST-02 | Attempt HousingHandover navigation as a signed-in user lacking permission. | HTTP 302 to Home and an explicit access-denied message. | PASS — sample: Effective denial was observed; 403 is not required. A permissions assignment export was not provided.
+TEST-03 | Submit POST /Login/CheckLogin after removing __RequestVerificationToken. | HTTP 400 and captured form payload without token field. | PASS — sample: Consistent with antiforgery rejection; no separate server-side reason log was attached.
+TEST-04 | Request an existing Excel file by its presumed direct URL under PrivateUploads/Excel. | HTTP 404 for new path; prior 404 for old public path. | PASS — tested URL: Authenticated session state and exact physical file-name correspondence are not independently proven by the image alone.
+P570 [Heading 2] 2. Methodology and scope
+P571 [Normal] The TEST-02 account interface shows an administrative-role label; this alone does not independently establish the effective page permission. The image proves request denial, not permission-assignment state.
+P572 [Normal] Evidence was captured in Chrome Developer Tools / Network and records visible URL, HTTP method, status and/or application denial.
+P573 [Normal] HTTP 302 is a redirect, not automatically a failure or success; its destination and application behavior are considered.
+P574 [Normal] Images in this package were privacy-redacted to remove user identifiers, submitted values, and displayed cookie token material.
+P575 [Normal] The sampled tests do not exhaustively verify CRUD authorization, all RBAC roles, all file paths, session lifetime or database restore procedures.
+P576 [Normal] Remaining corroboration: An additional contiguous capture showing a signed-in user and the exact confirmed file URL requested in the same session would strengthen TEST-04 beyond the observed 404 URL result.
+P577 [Heading 2] 3. Evidence screenshots
+P578 [Normal] E01 — Anonymous page request redirected to Login (302).
+P580 [Normal] E01b — Location response header for the Login redirect.
+P582 [Normal] E02 — Explicit authorization failure message while signed in; identifiers redacted.
+P584 [Normal] E02b — Protected HousingHandover request redirected to Home (302).
+P586 [Normal] E03 — POST to CheckLogin returned HTTP 400.
+P588 [Normal] E03b — Payload shows submitted fields without verification-token field; values redacted.
+P590 [Normal] E04 — Direct access to the selected Excel URL under PrivateUploads/Excel returned HTTP 404.
+P592 [Normal] Source: Test screenshots supplied by the development team · Scoped internal evidence · Not independent security accreditation.
+P593 [Heading 1] Appendix F — OWASP ASVS 5 Alignment
+P594 [Normal] OWASP ASVS 5.0 — Evidence Alignment Matrix
+P595 [Normal] Scoped reference mapping for manual security verification · Handover Document v2.0.0, section 16.3.
+P596 [Normal] ASVS version 5.0.0 — 4 manual scenarios — No claim of complete standard verification
+P597 [Normal] Interpretation: “Sample supported” means the stated scenario demonstrates behavior related to that control. It is not a claim that all requirements, applications, or ASVS assurance levels have been verified. “Thematic only” rows must not be treated as a standards-level PASS.
+P598 [Heading 2] 1. Reference mapping
+TABLE 599
+ASVS 5.0 ref. | Topic / expected control | Evidence | Assurance interpretation
+V8.2.1 Authorization | Restrict functional access to consumers with explicit permissions. | TEST-02; E02/E02b | Sample supported: Denial of a selected function to a signed-in user lacking permission.
+V8.3.1 Authorization | Enforce authorization at a trusted service tier, not solely in client-side controls. | TEST-02; 302 + denial | Partial: Server response denies the route; broader server-side enforcement requires source review.
+V3.5.1 Web Frontend Security | Use request-origin controls or antiforgery protection for sensitive functionality. | TEST-03; E03/E03b | Sample supported: Selected POST rejected after token removal; no separate server-reason log attached.
+V5 — File Handling | Safely store, handle and expose file resources. | TEST-04; E04 | Thematic only: Selected direct URL returned 404; this does not verify the complete V5 requirements.
+V7 — Session Management | Protect access to resources based on session/authentication state. | TEST-01; E01/E01b | Thematic only: Anonymous redirect shown; session expiry, rotation and replay were not tested here.
+P602 [Heading 2] 2. Limitations
+P603 [Normal] This is a reference-level alignment only, not an exhaustive ASVS 5.0 checklist or claimed compliance at L1, L2 or L3.
+P604 [Normal] Observed 302/400/404 status codes support specific tested requests; they do not establish complete API, object-level authorization or file-path coverage.
+P605 [Normal] IDOR/BOLA, comprehensive session lifecycle and other sensitive business operations require additional independent evidence as applicable.
+P606 [Normal] The handover document assigns final security acceptance and production-environment verification to the designated authority.
+P607 [Heading 2] 3. References
+P608 [Normal] Official OWASP ASVS 5.0.0: https://asvs.owasp.org/
+P609 [Normal] V8 Authorization: https://github.com/OWASP/ASVS/blob/master/5.0/en/0x17-V8-Authorization.md
+P610 [Normal] V5 File Handling: https://github.com/OWASP/ASVS/blob/master/5.0/en/0x14-V5-File-Handling.md
+P611 [Normal] V3.5.1: ASVS 5.0.0 verification requirements dataset.
+P612 [Normal] Result: COMPLETED WITHIN ASSESSED SCOPE — Reference Mapping Only · Review date: 15 November 2026.
