@@ -3,6 +3,9 @@
 (function () {
 
 const sfApprovedTableCodes = new Map([
+    ["sfHousingSwapDetails();", {kind:"housingSwapDetails"}],
+    ["sfHousingSwapList();", {kind:"housingSwapList"}],
+
     ["(function(){varu=window.UtilityTypeID_||'';sfPrintWithBusy(table,{pdf:1,extraParams:{U:u},busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0633\u062c\u0644\u0627\u062a\u0627\u0646\u062a\u0638\u0627\u0631'}});})();", {"kind": "filterPrint", "pdf": 1, "title": "\u0637\u0628\u0627\u0639\u0629 \u0633\u062c\u0644\u0627\u062a \u0627\u0646\u062a\u0638\u0627\u0631", "valueKey": "UtilityTypeID_"}],
     ["sfPrintWithBusy(table,{pdf:1,busy:{title:'\u0637\u0628\u0627\u0639\u0629\u0623\u0646\u0648\u0627\u0639\u0627\u0644\u0645\u0628\u0627\u0646\u064a'}});", {"kind": "simplePrint", "pdf": 1, "title": "\u0637\u0628\u0627\u0639\u0629 \u0623\u0646\u0648\u0627\u0639 \u0627\u0644\u0645\u0628\u0627\u0646\u064a"}],
     ["sfPrintWithBusy(table,{pdf:2,busy:{title:'\u0637\u0628\u0627\u0639\u0629\u062e\u0637\u0627\u0628\u062a\u062c\u0631\u064a\u0628\u064a'}});", {"kind": "simplePrint", "pdf": 2, "title": "\u0637\u0628\u0627\u0639\u0629 \u062e\u0637\u0627\u0628 \u062a\u062c\u0631\u064a\u0628\u064a"}],
@@ -69,6 +72,29 @@ function sfRunApprovedTableClick(table, code, row, action) {
     };
 
     switch (rule.kind) {
+        case "housingSwapDetails":
+        case "housingSwapList": {
+            const url = new URL(window.location.href);
+            if (!/\/Housing\/HousingSwapPreparation\/?$/i.test(url.pathname)) {
+                throw new Error("Unexpected page");
+            }
+            url.search = "";
+            url.hash = "";
+            if (rule.kind === "housingSwapDetails") {
+                const request = selected();
+                if (!request) return table.showToast("حدد طلباً واحداً", "error");
+                const id = String(request.ActionID ?? "");
+                if (!/^[1-9][0-9]*$/.test(id) ||
+                    String(request.housingSwapRequestStatusID_FK) !== "5" ||
+                    !/^[1-9][0-9]*$/.test(String(request.housingSwapID ?? ""))) {
+                    return table.showToast("اختر طلباً تم حجز منازله أولاً", "error");
+                }
+                url.searchParams.set("requestId", id);
+            }
+            window.location.assign(url.href);
+            return;
+        }
+
         case "simplePrint":
             doPrint({ pdf: rule.pdf, busy: { title: rule.title } });
             return true;
