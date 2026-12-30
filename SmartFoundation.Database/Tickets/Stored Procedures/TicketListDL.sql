@@ -26,7 +26,25 @@ BEGIN
     --   [16] المباني                     [17] أسباب البلاغ (DDLFiltered: FK=serviceID_FK)
     ----------------------------------------------------------------
 
+    -- يُفحص هنا أن للمستخدم صلاحية على الصفحة، وبدونها لا تُرجَع أي بيانات.
+    IF NOT EXISTS (SELECT 1 FROM dbo.ft_UserPagePermissions(@entryData, N'TicketList'))
+        RETURN;
+
+    -- عضويات المستخدم الفعّالة في صفوف التوزيع، بنفس شروط فحص النطاق في Tickets.TicketSP (تعديل 04).
+    DECLARE @myDistributor TABLE ([distributorID] BIGINT NOT NULL PRIMARY KEY, [DSDID] BIGINT NULL);
+    INSERT INTO @myDistributor ([distributorID], [DSDID])
+    SELECT DISTINCT d.[distributorID], d.[DSDID_FK]
+    FROM dbo.[UserDistributor] ud
+    INNER JOIN dbo.[Distributor] d ON d.[distributorID] = ud.[distributorID_FK]
+    WHERE ud.[userID_FK] = @entryData
+      AND ISNULL(ud.[UDActive], 1) = 1
+      AND (ud.[UDStartDate] IS NULL OR CAST(ud.[UDStartDate] AS date) <= CAST(GETDATE() AS date))
+      AND (ud.[UDEndDate] IS NULL OR CAST(ud.[UDEndDate] AS date) >= CAST(GETDATE() AS date))
+      AND ISNULL(d.[distributorActive], 1) = 1;
+
     -- [1] التذاكر
+    -- الأعمدة isAssignedToMe / isInMyUnit / isClarificationForMyUnit تحدد أزرار كل صف للمستخدم الحالي.
+    -- هي للعرض فقط، والفحص الملزم يبقى في Tickets.TicketSP. يجب أن يطابق isInMyUnit شرط تعديل 04 هناك.
     SELECT
           t.[ticketID]
         , t.[ticketNo]
@@ -66,19 +84,36 @@ BEGIN
           END AS [ticketStatusName_A]
         , ts.[ticketStatusName_E]
         , ts.[ticketStatusCode]
-        , COALESCE(
-            NULLIF(LTRIM(RTRIM(
-                ISNULL(aud.firstName_A, N'') + N' ' +
-                ISNULL(aud.secondName_A, N'') + N' ' +
-                ISNULL(aud.thirdName_A, N'') + N' ' +
-                ISNULL(aud.lastName_A, N'')
-            )), N''),
-            dsd.[dsdName_A]
-          ) AS [assignedUserName]
+        , COALESCE(asg.[assignedUserNames], dsd.[dsdName_A]) AS [assignedUserName]
         , sla.[elapsedMinutes]
         , t.[currentDSDID_FK]
         , t.[assignedUserID_FK]
         , t.[entryDate]
+        , asg.[assignedUserIDs]
+        , CAST(CASE WHEN EXISTS (SELECT 1 FROM [Tickets].[V_TicketAssignee] va
+                                 WHERE va.[ticketID_FK] = t.[ticketID] AND va.[userID_FK] = @entryData)
+               THEN 1 ELSE 0 END AS BIT) AS [isAssignedToMe]
+        , CAST(CASE
+            -- تذكرة لم توجَّه بعد: يكفي فيها نطاق الإدارة
+            WHEN t.[currentQueueDistributorID_FK] IS NULL AND t.[currentDSDID_FK] IS NULL THEN 1
+            WHEN EXISTS (SELECT 1 FROM @myDistributor m
+                         WHERE m.[distributorID] = t.[currentQueueDistributorID_FK]) THEN 1
+            WHEN EXISTS (SELECT 1 FROM [Tickets].[ft_UnitLine](t.[currentDSDID_FK]) ul
+                         INNER JOIN @myDistributor m ON m.[DSDID] = ul.[DSDID]) THEN 1
+            ELSE 0
+          END AS BIT) AS [isInMyUnit]
+        , CAST(CASE WHEN EXISTS (
+            SELECT 1
+            FROM [Tickets].[ClarificationRequest] cr
+            WHERE cr.[ticketID_FK] = t.[ticketID]
+              AND cr.[clarificationStatus] = N'OPEN'
+              AND ISNULL(cr.[clarificationActive], 1) = 1
+              AND (cr.[requestedFromUserID] = @entryData
+                   OR EXISTS (SELECT 1 FROM [Tickets].[ft_UnitLine](cr.[requestedFromDSDID_FK]) ul
+                              INNER JOIN @myDistributor m ON m.[DSDID] = ul.[DSDID]))
+          ) THEN 1 ELSE 0 END AS BIT) AS [isClarificationForMyUnit]
+        , CAST(ISNULL(t.[requiresQualityReview], 0) AS BIT) AS [requiresQualityReview]
+        , CAST(ISNULL(s.[allowsChildTickets], 0) AS BIT) AS [allowsChildTickets]
     FROM [Tickets].[Ticket] t
     LEFT JOIN [Tickets].[Service] s ON t.[serviceID_FK] = s.[serviceID]
     LEFT JOIN [Tickets].[Priority] p ON t.[effectivePriorityID_FK] = p.[priorityID]
@@ -95,17 +130,7 @@ BEGIN
           AND ud.userActive = 1
         ORDER BY ud.entryDate DESC, ud.usersDetailsID DESC
     ) rud
-    OUTER APPLY (
-        SELECT TOP 1
-              CASE WHEN ud.firstName_A IS NULL OR ud.firstName_A NOT LIKE N'%[ء-ي]%' THEN ud.firstName_E ELSE ud.firstName_A END AS firstName_A
-            , CASE WHEN ud.secondName_A IS NULL OR ud.secondName_A NOT LIKE N'%[ء-ي]%' THEN ud.secondName_E ELSE ud.secondName_A END AS secondName_A
-            , CASE WHEN ud.thirdName_A IS NULL OR ud.thirdName_A NOT LIKE N'%[ء-ي]%' THEN ud.thirdName_E ELSE ud.thirdName_A END AS thirdName_A
-            , CASE WHEN ud.lastName_A IS NULL OR ud.lastName_A NOT LIKE N'%[ء-ي]%' THEN ud.lastName_E ELSE ud.lastName_A END AS lastName_A
-        FROM dbo.UsersDetails ud
-        WHERE ud.usersID_FK = t.[assignedUserID_FK]
-          AND ud.userActive = 1
-        ORDER BY ud.entryDate DESC, ud.usersDetailsID DESC
-    ) aud
+    OUTER APPLY [Tickets].[ft_TicketAssigneeSummary](t.[ticketID]) asg
     OUTER APPLY (
         SELECT TOP 1 r.[FullName_A] AS [ResidentName_A]
         FROM [Housing].[V_GetFullResidentDetails] r
@@ -113,7 +138,7 @@ BEGIN
     ) rres
     OUTER APPLY (
         SELECT TOP 1 sl.[elapsedMinutes]
-        FROM [Tickets].[TicketSLA] sl
+        FROM [Tickets].[V_TicketSLA] sl
         WHERE sl.[ticketID_FK] = t.[ticketID]
           AND sl.[slaTypeCode] = N'RESOLUTION'
           AND sl.[ticketSLAActive] = 1
@@ -247,8 +272,8 @@ BEGIN
         , qr.[entryDate]
     FROM [Tickets].[QualityReview] qr
     INNER JOIN [Tickets].[Ticket] t ON qr.[ticketID_FK] = t.[ticketID]
-    WHERE qr.[finalized] = 0
-      AND qr.[qualityReviewActive] = 1
+    WHERE ISNULL(qr.[finalized], 0) = 0
+      AND ISNULL(qr.[qualityReviewActive], 1) = 1
       AND qr.[idaraID_FK] = @idaraID
       AND t.[idaraID_FK] = @idaraID
     ORDER BY qr.[qualityReviewID] DESC;
@@ -273,6 +298,7 @@ BEGIN
     ORDER BY [requesterTypeID];
 
     -- [15] السكان الذين لهم سكن فعّال
+    -- يحتاجها نموذج الإنشاء فقط، فتُرجَع لمن يملك INSERT_TICKET.
     ;WITH ResidentHousing AS
     (
         SELECT
@@ -305,6 +331,8 @@ BEGIN
         INNER JOIN [Housing].[BuildingAssignStatus] bas ON ba.[BuildingAssignStatusID_FK] = bas.[BuildingAssignStatusID]
         WHERE r.[IdaraID] = @idaraID
           AND bas.[Active] = 1
+          AND EXISTS (SELECT 1 FROM dbo.ft_UserPagePermissions(@entryData, N'TicketList') f
+                      WHERE f.[permissionTypeName_E] = N'INSERT_TICKET')
     )
     SELECT
           rh.[residentInfoID]

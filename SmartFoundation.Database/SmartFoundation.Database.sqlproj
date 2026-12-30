@@ -652,6 +652,8 @@
     <Build Include="support\Tables\TicketTask.sql" />
     <Build Include="support\Tables\TicketType.sql" />
     <Build Include="Tickets\Functions\ft_UnitLine.sql" />
+    <Build Include="Tickets\Functions\ft_TicketAssigneeSummary.sql" />
+    <Build Include="Tickets\Functions\ft_UserTicketRelation.sql" />
     <Build Include="Tickets\Stored Procedures\ResidentDDL.sql">
       <QuotedIdentifier>Off</QuotedIdentifier>
     </Build>
@@ -670,6 +672,7 @@
     <Build Include="Tickets\Stored Procedures\TicketDL.sql" />
     <Build Include="Tickets\Stored Procedures\TicketDrawerDL.sql" />
     <Build Include="Tickets\Stored Procedures\TicketListDL.sql" />
+    <Build Include="Tickets\Stored Procedures\TicketSLASync.sql" />
     <Build Include="Tickets\Stored Procedures\TicketSP.sql" />
     <Build Include="Tickets\Tables\ArbitrationCase.sql" />
     <Build Include="Tickets\Tables\ArbitrationReason.sql" />
@@ -689,6 +692,7 @@
     <Build Include="Tickets\Tables\Ticket.sql" />
     <Build Include="Tickets\Tables\TicketAttachment.sql" />
     <Build Include="Tickets\Tables\TicketClass.sql" />
+    <Build Include="Tickets\Tables\TicketCoAssignee.sql" />
     <Build Include="Tickets\Tables\TicketDescriptionTemplate.sql" />
     <Build Include="Tickets\Tables\TicketHistory.sql" />
     <Build Include="Tickets\Tables\TicketPauseSession.sql" />
@@ -702,6 +706,9 @@
     <Build Include="Tickets\Views\V_TicketFullDetails.sql">
       <QuotedIdentifier>Off</QuotedIdentifier>
     </Build>
+    <Build Include="Tickets\Views\V_PermissionAction.sql" />
+    <Build Include="Tickets\Views\V_TicketAssignee.sql" />
+    <Build Include="Tickets\Views\V_TicketSLA.sql" />
     <Build Include="Tickets\Views\V_TicketLastAction.sql">
       <QuotedIdentifier>Off</QuotedIdentifier>
     </Build>
@@ -859,5 +866,9 @@
     <None Include="Housing\Deployment\SeedEstimatedBillingDefaults.sql" />
     <None Include="Scripts\Tickets_PermissionsConsolidation.sql" />
     <None Include="Scripts\Tickets_SeedData.sql" />
+    <None Include="Scripts\Tickets_SLA.sql" />
+    <None Include="Scripts\Tickets_SixPermissions.sql" />
+    <None Include="Scripts\Tickets_MovePermissionGrants.sql" />
+    <None Include="Scripts\Tickets_MovePermissionGrants_Rollback.sql" />
   </ItemGroup>
 </Project>

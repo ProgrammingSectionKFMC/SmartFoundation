@@ -1872,7 +1872,10 @@ function sfRunApprovedTableClick(table, code, row, action) {
                 if (!g) return { allowed: true, message: null };
 
                 const appliesTo = String(g.appliesTo || g.AppliesTo || "any").toLowerCase();
-                const rules = g.disableWhenAny || g.DisableWhenAny || [];
+                const rules = [
+                    ...(g.hideWhenAny || g.HideWhenAny || []),
+                    ...(g.disableWhenAny || g.DisableWhenAny || [])
+                ];
                 if (!Array.isArray(rules) || rules.length === 0) return { allowed: true, message: null };
 
                 const selectedRows = this.getSelectedRows();
@@ -1900,6 +1903,22 @@ function sfRunApprovedTableClick(table, code, row, action) {
                 }
 
                 return { allowed: false, message: "غير مسموح" };
+            },
+
+            // True when a hideWhenAny rule matches the row (or, without a row, any selected row).
+            isActionHidden(action, row) {
+                const g = action?.guards || action?.Guards;
+                const rules = g?.hideWhenAny || g?.HideWhenAny || [];
+                if (!rules.length) return false;
+
+                const rows = row ? [row] : this.getSelectedRows();
+                return rows.some(r => rules.some(rule =>
+                    this.sfCompare(
+                        r?.[rule.field || rule.Field],
+                        (rule.op || rule.Op || "eq"),
+                        (rule.value ?? rule.Value)
+                    )
+                ));
             },
 
             // Data configuration
@@ -2241,7 +2260,7 @@ function sfRunApprovedTableClick(table, code, row, action) {
                 return this._toolbarMenuActionCache;
             },
             hasToolbarMenuActions() {
-                return this.toolbarMenuActions().length > 0;
+                return this.toolbarMenuActions().some(x => !this.isActionHidden(x.action));
             },
             rowEndActionEntries() {
                 if (this._rowEndActionCache) return this._rowEndActionCache;
@@ -2268,6 +2287,12 @@ function sfRunApprovedTableClick(table, code, row, action) {
                 this._rowEndMenuActionCache = this.rowEndActionEntries()
                     .filter(x => this.normalizePlacement(x.action.placement ?? x.action.Placement) === "rowendmenu");
                 return this._rowEndMenuActionCache;
+            },
+            visibleRowEndActions(row) {
+                return this.rowEndActions().filter(x => !this.isActionHidden(x.action, row));
+            },
+            visibleRowEndMenuActions(row) {
+                return this.rowEndMenuActions().filter(x => !this.isActionHidden(x.action, row));
             },
             hasRowEndActions() {
                 return this.rowEndActions().length > 0 || this.rowEndMenuActions().length > 0;
@@ -2857,6 +2882,7 @@ function sfRunApprovedTableClick(table, code, row, action) {
                         dropdownParent: jQuery(document.body),
                         placeholder: ph,
                         allowClear: false,
+                        closeOnSelect: !this.multiple,
                         minimumResultsForSearch:
                             (minResults === undefined || minResults === null) ? 0 : Number(minResults)
                     });
@@ -2991,7 +3017,7 @@ function sfRunApprovedTableClick(table, code, row, action) {
 
                         // هذا الكود القديم يبقى بعد الإضافة كما هو
                         if (!parentValue || parentValue === '-1') {
-                            dependentSelect.innerHTML = '<option value="-1">الرجاء الاختيار</option>';
+                            dependentSelect.innerHTML = dependentSelect.multiple ? '' : '<option value="-1">الرجاء الاختيار</option>';
                             // Clear lists further down the chain too (e.g. section after department).
                             dependentSelect.dispatchEvent(new Event('change', { bubbles: true }));
                             continue;
@@ -3011,12 +3037,14 @@ function sfRunApprovedTableClick(table, code, row, action) {
                             dependentSelect.innerHTML = '';
                             if (Array.isArray(data) && data.length > 0) {
                                 for (const item of data) {
+                                    // A multiple select shows its own placeholder, so skip "choose" / "no options" items.
+                                    if (dependentSelect.multiple && Number(item.value) < 0) continue;
                                     const option = document.createElement('option');
                                     option.value = item.value;
                                     option.textContent = item.text;
                                     dependentSelect.appendChild(option);
                                 }
-                            } else {
+                            } else if (!dependentSelect.multiple) {
                                 dependentSelect.innerHTML = '<option value="-1">لا توجد خيارات متاحة</option>';
                             }
 
@@ -3024,7 +3052,10 @@ function sfRunApprovedTableClick(table, code, row, action) {
                             const pending = dependentSelect.dataset.pendingValue;
                             if (pending !== undefined) {
                                 delete dependentSelect.dataset.pendingValue;
-                                if (Array.from(dependentSelect.options).some(o => o.value === pending)) {
+                                if (dependentSelect.multiple) {
+                                    const values = pending.split(',').map(v => v.trim());
+                                    for (const o of dependentSelect.options) o.selected = values.includes(o.value);
+                                } else if (Array.from(dependentSelect.options).some(o => o.value === pending)) {
                                     dependentSelect.value = pending;
                                 }
                             }
@@ -7529,8 +7560,14 @@ if (subtitleElement) {
                             opt => !isNoOptionsMarker(opt)
                         );
 
+                        // Multiple select: the saved value is a comma-separated list.
+                        const isMultiple = !!(field.multiple ?? field.Multiple);
+                        const selectedValues = isMultiple
+                            ? String(value).split(",").map(v => v.trim())
+                            : [String(value)];
+
                         const hasValidSelection = validOptions.some(
-                            opt => String(opt.value ?? opt.Value ?? "") === String(value)
+                            opt => selectedValues.includes(String(opt.value ?? opt.Value ?? ""))
                         );
 
                         const emptyMarker = sourceOptions.find(isNoOptionsMarker);
@@ -7539,15 +7576,20 @@ if (subtitleElement) {
                             ? (emptyMarker?.text ?? emptyMarker?.Text ?? "لا توجد خيارات")
                             : (field.placeholder || "الرجاء الاختيار");
 
-                        options += `<option value="" disabled ${!hasValidSelection ? "selected" : ""}>${this.escapeHtml(placeholderText)}</option>`;
+                        if (!isMultiple) options += `<option value="" disabled ${!hasValidSelection ? "selected" : ""}>${this.escapeHtml(placeholderText)}</option>`;
 
                         validOptions.forEach(opt => {
                             const optValue = opt.value ?? opt.Value ?? "";
                             const optText = opt.text ?? opt.Text ?? "";
-                            const selected = String(value) === String(optValue) ? "selected" : "";
+                            const selected = selectedValues.includes(String(optValue)) ? "selected" : "";
 
                             options += `<option value="${this.escapeHtml(optValue)}" ${selected}>${this.escapeHtml(optText)}</option>`;
                         });
+
+                        // Its options load later when it depends on another field: keep the saved list until then.
+                        const multipleAttr = isMultiple
+                            ? `multiple ${field.dependsUrl && value ? `data-pending-value="${this.escapeHtml(value)}"` : ""}`
+                            : "";
 
                         const showFieldsWhen = field.showFieldsWhen ?? field.ShowFieldsWhen ?? null;
                         const hasShowFieldsWhen = showFieldsWhen && typeof showFieldsWhen === "object" && Object.keys(showFieldsWhen).length > 0;
@@ -7595,6 +7637,7 @@ if (subtitleElement) {
                                 ${readonlyValueInput}
                                 <select
                                     ${selectNameAttr}
+                                    ${multipleAttr}
                                     class="sf-modal-input sf-modal-select ${select2Class}"
                                     ${required}
                                     ${selectDisabledAttr}

@@ -257,9 +257,19 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             ["entryDate"] = "تاريخ الإنشاء"
                         };
 
+                        // حقول نطاق الصف: تُستخدم في شروط الأزرار فقط ولا تظهر كأعمدة
+                        var rowScopeFields = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                        {
+                            "isAssignedToMe", "isInMyUnit", "isClarificationForMyUnit",
+                            "requiresQualityReview", "allowsChildTickets",
+                            "assignedUserIDs"
+                        };
+
                         // الأعمدة
                         foreach (DataColumn c in dt1.Columns)
                         {
+                            if (rowScopeFields.Contains(c.ColumnName)) continue;
+
                             string colType = ColumnType(c);
                             bool isticketID = c.ColumnName.Equals("ticketID", StringComparison.OrdinalIgnoreCase);
                             bool isserviceName_E = c.ColumnName.Equals("serviceName_E", StringComparison.OrdinalIgnoreCase);
@@ -342,6 +352,14 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             }
                         }
 
+                        // التذاكر التي سُجلت نتيجة مراجعتها وتنتظر الاعتماد
+                        var pendingReviews = new HashSet<string>();
+                        if (dt12 != null && dt12.Columns.Contains("ticketID_FK"))
+                        {
+                            foreach (DataRow review in dt12.Rows)
+                                pendingReviews.Add(review["ticketID_FK"]?.ToString()?.Trim() ?? "");
+                        }
+
                         // الصفوف
                         foreach (DataRow r in dt1.Rows)
                         {
@@ -368,6 +386,16 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             // طلب التوضيح المفتوح على التذكرة (لزر الرد على التوضيح)
                             dict["openClarificationRequestID"] =
                                 openClarifications.TryGetValue(Get("ticketID")?.ToString() ?? "", out var crId) ? crId : null;
+
+                            dict["hasPendingReview"] = pendingReviews.Contains(Get("ticketID")?.ToString() ?? "");
+
+                            // المسند إليه أو مشرف جهة التذكرة، أي من يملك الإسناد (يبقى فارغاً إذا لم يرجع الحقلان)
+                            if (Get("isAssignedToMe") is bool assignedToMe && Get("isInMyUnit") is bool inMyUnit)
+                                dict["isRelatedToMe"] = assignedToMe || (inMyUnit && canASSIGN_TICKET);
+
+                            // القيم الحالية لنموذج إعادة الإسناد. "-1" تعني بدون اختيار، لأن formParamMap لا يقبل قيمة فارغة
+                            dict["reassignUserIDs"] = Get("assignedUserIDs") ?? Get("assignedUserID_FK") ?? "-1";
+                            dict["reassignDSDID"] = Get("currentDSDID_FK") ?? "-1";
 
                             rowsList.Add(dict);
                         }
@@ -424,7 +452,9 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
 
 
             // الإبقاء على فلاتر القائمة بعد الحفظ
-            var currentUrl = Request.Path + Request.QueryString;
+            // ticket يفتح نافذة التذكرة من رابط الإشعار مرة واحدة فقط، فلا يُعاد بعد الحفظ
+            var currentUrl = Request.Path + QueryString.Create(
+                Request.Query.Where(q => !q.Key.Equals("ticket", StringComparison.OrdinalIgnoreCase)));
             var requestToken = Request.Headers["RequestVerificationToken"].FirstOrDefault() ?? "";
 
 
@@ -436,16 +466,41 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
             // ---- Ticket action buttons (HousingExtend pattern) ----
             var ticketActions = new List<TableAction>();
 
+            // كل إجراء يظهر في صف التذكرة فقط إذا كان متاحاً لحالتها وللمستخدم:
+            // الخطوة التالية زر رئيسي واحد (RowEnd)، وبقية الإجراءات داخل القائمة (RowEndMenu).
+            // قواعد النطاق تطابق القيمة صراحةً، فإذا لم يرجع الحقل من قاعدة البيانات يبقى الزر ظاهراً ويحسم الخادم.
+            static TableActionRule Rule(string field, string op, object? value, string message) =>
+                new() { Field = field, Op = op, Value = value, Message = message };
+
+            static TableActionGuards ShowOnlyFor(string statuses, params TableActionRule[] hideRules) => new()
+            {
+                AppliesTo = "any",
+                HideWhenAny = hideRules
+                    .Prepend(Rule("ticketStatusCode", "notin", statuses, "الإجراء غير متاح لحالة التذكرة الحالية"))
+                    .ToList()
+            };
+
+            var outsideMyUnit = Rule("isInMyUnit", "eq", false, "التذكرة لا تتبع جهتك");
+            var notAssignedToMe = Rule("isAssignedToMe", "eq", false, "متاح فقط للموظف المسند إليه التذكرة");
+            var unrelatedToMe = Rule("isRelatedToMe", "eq", false, "التذكرة ليست مسندة إليك ولست مشرفاً على جهتها");
+            var executedByMe = Rule("isAssignedToMe", "eq", true, "لا يراجع التذكرة من نفّذها");
+            var clarificationForOtherUnit = Rule("isClarificationForMyUnit", "eq", false, "طلب التوضيح موجه لجهة أخرى");
+            var childTicketsNotAllowed = Rule("allowsChildTickets", "eq", false, "هذه الخدمة لا تسمح بتذاكر فرعية");
+            var noQualityReview = Rule("requiresQualityReview", "eq", false, "هذه التذكرة لا تتطلب مراجعة جودة");
+            var needsQualityReview = Rule("requiresQualityReview", "eq", true, "تُغلق التذكرة عند اعتماد مراجعة الجودة");
+            var reviewPending = Rule("hasPendingReview", "eq", true, "توجد نتيجة مراجعة بانتظار الاعتماد");
+            var reviewNotPending = Rule("hasPendingReview", "eq", false, "لا توجد نتيجة مراجعة بانتظار الاعتماد");
+
             if (canROUTE_TICKET)
             {
                 ticketActions.Add(new TableAction
                 {
-                    Label = "توجيه",
-                    Icon = "fa fa-route",
+                    Label = "إسناد",
+                    Icon = "fa fa-user-plus",
                     Color = "primary",
                     OpenModal = true,
-                    ModalTitle = "توجيه",
-                    Placement = TableActionPlacement.Button,
+                    ModalTitle = "إسناد",
+                    Placement = TableActionPlacement.RowEnd,
                     RequireSelection = true,
                     MinSelection = 1,
                     MaxSelection = 1,
@@ -471,59 +526,7 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             new() { Label = "القسم", Name = "p03", Type = "select", Options = dsdOptions, Required = true, ColCss = "12", Select2 = true }
                         }
                     },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "notin", Value = "NEW,REOPENED", Message = "متاح فقط للتذاكر الجديدة أو المعاد فتحها", Priority = 1 }
-                        }
-                    }
-                });
-            }
-
-            if (canREJECT_TICKET)
-            {
-                ticketActions.Add(new TableAction
-                {
-                    Label = "رفض",
-                    Icon = "fa fa-ban",
-                    Color = "danger",
-                    OpenModal = true,
-                    ModalTitle = "رفض",
-                    RequireSelection = true,
-                    MinSelection = 1,
-                    MaxSelection = 1,
-                    IsEdit = true,
-                    OnBeforeOpenJs = "sfRouteEditForm(table, act);",
-                    OpenForm = new FormConfig
-                    {
-                        FormId = "rejectTicketForm",
-                        Method = "post",
-                        ActionUrl = "/crud/insert",
-                        Fields = new List<FieldConfig>
-                        {
-                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
-                            new() { Name = "ActionType", Type = "hidden", Value = "REJECT_TICKET" },
-                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
-                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
-                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
-                            // selection context
-                            new() { Name = rowIdField, Type = "hidden" },
-                            // hidden p01 actually posted to SP
-                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
-                            new() { Label = "سبب الرفض", Name = "p02", Type = "text", ColCss = "12" }
-                        }
-                    },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "notin", Value = "NEW,REOPENED", Message = "متاح فقط للتذاكر الجديدة أو المعاد فتحها", Priority = 1 }
-                        }
-                    }
+                    Guards = ShowOnlyFor("NEW,REOPENED", outsideMyUnit)
                 });
             }
 
@@ -531,11 +534,12 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
             {
                 ticketActions.Add(new TableAction
                 {
-                    Label = "تعيين",
+                    Label = "إسناد",
                     Icon = "fa fa-user-plus",
                     Color = "primary",
                     OpenModal = true,
-                    ModalTitle = "تعيين",
+                    ModalTitle = "إسناد",
+                    Placement = TableActionPlacement.RowEnd,
                     RequireSelection = true,
                     MinSelection = 1,
                     MaxSelection = 1,
@@ -561,130 +565,22 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             new() { Name = "currentDSDID_FK", Type = "hidden" },
                             new()
                             {
-                                Label = "الموظف",
+                                Label = "الموظفون",
                                 Name = "p02",
                                 Type = "select",
+                                Multiple = true,
                                 Options = new List<OptionItem>(), // Initial empty state
                                 Required = true,
-                                ColCss = "6",
+                                ColCss = "12",
+                                Select2Placeholder = "اختر موظفًا أو أكثر",
+                                HelpText = "يمكن اختيار أكثر من موظف، ولأي واحد منهم تنفيذ العمل على التذكرة وإنهاؤه",
                                 Select2 = true,
                                 DependsOn = "currentDSDID_FK",
                                 DependsUrl = "/crud/DDLFiltered?FK=DSDID&textcol=fullName_A&ValueCol=usersID&PageName=TicketList&TableIndex=11"
                             }
                         }
                     },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "neq", Value = "ROUTED", Message = "متاح فقط للتذاكر الموجهة", Priority = 1 }
-                        }
-                    }
-                });
-            }
-
-            if (canREASSIGN_TICKET)
-            {
-                ticketActions.Add(new TableAction
-                {
-                    Label = "إعادة إسناد",
-                    Icon = "fa fa-user-pen",
-                    Color = "warning",
-                    OpenModal = true,
-                    ModalTitle = "إعادة إسناد التذكرة",
-                    RequireSelection = true,
-                    MinSelection = 1,
-                    MaxSelection = 1,
-                    IsEdit = true,
-                    OnBeforeOpenJs = "sfRouteEditForm(table, act);",
-                    OpenForm = new FormConfig
-                    {
-                        FormId = "reassignTicketForm",
-                        Method = "post",
-                        ActionUrl = "/crud/insert",
-                        Fields = new List<FieldConfig>
-                        {
-                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
-                            new() { Name = "ActionType", Type = "hidden", Value = "REASSIGN_TICKET" },
-                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
-                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
-                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
-                            // selection context
-                            new() { Name = rowIdField, Type = "hidden" },
-                            // hidden p01 actually posted to SP
-                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
-                            new() { Label = "القسم المستلم", Name = "p03", Type = "select", Options = dsdOptions, Required = true, ColCss = "12", Select2 = true },
-                            new()
-                            {
-                                Label = "الموظف الجديد",
-                                Name = "p02",
-                                Type = "select",
-                                Options = new List<OptionItem>(),
-                                Required = true,
-                                ColCss = "12",
-                                Select2 = true,
-                                DependsOn = "p03",
-                                DependsUrl = "/crud/DDLFiltered?FK=DSDID&textcol=fullName_A&ValueCol=usersID&PageName=TicketList&TableIndex=11"
-                            }
-                        }
-                    },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "notin", Value = "ASSIGNED,IN_PROGRESS,PAUSED,CLARIFICATION", Message = "متاح فقط للتذاكر المعيّنة أو الجارية أو المتوقفة أو بانتظار التوضيح", Priority = 1 }
-                        }
-                    }
-                });
-            }
-
-            if (canUPDATE_PRIORITY)
-            {
-                ticketActions.Add(new TableAction
-                {
-                    Label = "تعديل الأولوية",
-                    Icon = "fa fa-signal",
-                    Color = "warning",
-                    OpenModal = true,
-                    ModalTitle = "تعديل أولوية التذكرة",
-                    Placement = TableActionPlacement.ActionsMenu,
-                    RequireSelection = true,
-                    MinSelection = 1,
-                    MaxSelection = 1,
-                    IsEdit = true,
-                    OnBeforeOpenJs = "sfRouteEditForm(table, act);",
-                    OpenForm = new FormConfig
-                    {
-                        FormId = "updatePriorityForm",
-                        Method = "post",
-                        ActionUrl = "/crud/insert",
-                        Fields = new List<FieldConfig>
-                        {
-                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
-                            new() { Name = "ActionType", Type = "hidden", Value = "UPDATE_PRIORITY" },
-                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
-                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
-                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
-                            // selection context
-                            new() { Name = rowIdField, Type = "hidden" },
-                            // hidden p01 actually posted to SP
-                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
-                            new() { Label = "الأولوية الجديدة", Name = "p02", Type = "select", Options = actionPriorityOptions, Required = true, ColCss = "12", Select2 = true },
-                            new() { Label = "ملاحظات", Name = "p03", Type = "text", ColCss = "12" }
-                        }
-                    },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "in", Value = "CLOSED,REJECTED", Message = "غير متاح للتذاكر المغلقة أو المرفوضة", Priority = 1 }
-                        }
-                    }
+                    Guards = ShowOnlyFor("ROUTED", outsideMyUnit)
                 });
             }
 
@@ -694,9 +590,10 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 {
                     Label = "بدء العمل",
                     Icon = "fa fa-play",
-                    Color = "success",
+                    Color = "primary",
                     OpenModal = true,
                     ModalTitle = "بدء العمل",
+                    Placement = TableActionPlacement.RowEnd,
                     RequireSelection = true,
                     MinSelection = 1,
                     MaxSelection = 1,
@@ -722,15 +619,7 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             new() { Label = "ملاحظات", Name = "p02", Type = "text", ColCss = "12" }
                         }
                     },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "notin", Value = "ASSIGNED,REOPENED", Message = "متاح فقط للتذاكر المعينة أو المعاد فتحها", Priority = 1 },
-                            new() { Field = "assignedUserID_FK", Op = "neq", Value = usersId, Message = "متاح فقط للموظف المسند إليه التذكرة", Priority = 2 }
-                        }
-                    }
+                    Guards = ShowOnlyFor("ASSIGNED,REOPENED", notAssignedToMe)
                 });
             }
 
@@ -738,12 +627,12 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
             {
                 ticketActions.Add(new TableAction
                 {
-                    Label = "حل",
+                    Label = "إنهاء العمل",
                     Icon = "fa fa-check",
-                    Color = "success",
+                    Color = "primary",
                     OpenModal = true,
-                    ModalTitle = "حل",
-                    Placement = TableActionPlacement.ActionsMenu,
+                    ModalTitle = "إنهاء العمل",
+                    Placement = TableActionPlacement.RowEnd,
                     RequireSelection = true,
                     MinSelection = 1,
                     MaxSelection = 1,
@@ -769,28 +658,20 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             new() { Label = "ملاحظات", Name = "p02", Type = "text", ColCss = "12" }
                         }
                     },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "notin", Value = "IN_PROGRESS,CLARIFICATION", Message = "متاح فقط للتذاكر قيد العمل", Priority = 1 },
-                            new() { Field = "assignedUserID_FK", Op = "neq", Value = usersId, Message = "متاح فقط للموظف المسند إليه التذكرة", Priority = 2 }
-                        }
-                    }
+                    Guards = ShowOnlyFor("IN_PROGRESS", notAssignedToMe)
                 });
             }
 
-            if (canPAUSE_TICKET)
+            if (canRESUME_TICKET)
             {
                 ticketActions.Add(new TableAction
                 {
-                    Label = "إيقاف مؤقت",
-                    Icon = "fa fa-pause",
-                    Color = "warning",
+                    Label = "استئناف",
+                    Icon = "fa fa-play-circle",
+                    Color = "primary",
                     OpenModal = true,
-                    ModalTitle = "إيقاف مؤقت",
-                    Placement = TableActionPlacement.ActionsMenu,
+                    ModalTitle = "استئناف",
+                    Placement = TableActionPlacement.RowEnd,
                     RequireSelection = true,
                     MinSelection = 1,
                     MaxSelection = 1,
@@ -798,13 +679,13 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                     OnBeforeOpenJs = "sfRouteEditForm(table, act);",
                     OpenForm = new FormConfig
                     {
-                        FormId = "pauseTicketForm",
+                        FormId = "resumeTicketForm",
                         Method = "post",
                         ActionUrl = "/crud/insert",
                         Fields = new List<FieldConfig>
                         {
                             new() { Name = "pageName_", Type = "hidden", Value = PageName },
-                            new() { Name = "ActionType", Type = "hidden", Value = "PAUSE_TICKET" },
+                            new() { Name = "ActionType", Type = "hidden", Value = "RESUME_TICKET" },
                             new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                             new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
                             new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
@@ -813,79 +694,10 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             new() { Name = rowIdField, Type = "hidden" },
                             // hidden p01 actually posted to SP
                             new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
-                            new() { Label = "السبب", Name = "p02", Type = "select", Options = pauseReasonOptions, ColCss = "12" },
-                            new() { Label = "ملاحظات", Name = "p03", Type = "text", ColCss = "12" }
+                            new() { Label = "ملاحظات", Name = "p02", Type = "text", ColCss = "12" }
                         }
                     },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "notin", Value = "IN_PROGRESS,CLARIFICATION", Message = "متاح فقط للتذاكر قيد العمل", Priority = 1 },
-                            new() { Field = "assignedUserID_FK", Op = "neq", Value = usersId, Message = "متاح فقط للموظف المسند إليه التذكرة", Priority = 2 }
-                        }
-                    }
-                });
-            }
-
-            if (canREQUEST_CLARIFICATION)
-            {
-                ticketActions.Add(new TableAction
-                {
-                    Label = "طلب توضيح",
-                    Icon = "fa fa-circle-question",
-                    Color = "orange",
-                    OpenModal = true,
-                    ModalTitle = "طلب توضيح",
-                    Placement = TableActionPlacement.ActionsMenu,
-                    RequireSelection = true,
-                    MinSelection = 1,
-                    MaxSelection = 1,
-                    IsEdit = true,
-                    OnBeforeOpenJs = @"
-                        var r = row || table.getSelectedRows?.()[0];
-                        var fs = act.openForm && act.openForm.fields;
-                        if (fs && r) {
-                            fs.forEach(function(f) {
-                                if (f.name === 'p02') f.value = '';
-                                if (f.name === 'p03') f.value = r.currentDSDID_FK || r['currentDSDID_FK'] || '';
-                                if (f.name === 'p04') f.value = '';
-                                if (f.name === 'p05') f.value = '';
-                            });
-                        }
-                    ",
-                    OpenForm = new FormConfig
-                    {
-                        FormId = "requestClarificationForm",
-                        Method = "post",
-                        ActionUrl = "/crud/insert",
-                        Fields = new List<FieldConfig>
-                        {
-                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
-                            new() { Name = "ActionType", Type = "hidden", Value = "REQUEST_CLARIFICATION" },
-                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
-                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
-                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
-                            // selection context
-                            new() { Name = rowIdField, Type = "hidden" },
-                            // hidden p01 actually posted to SP
-                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
-                            new() { Name = "p02", Type = "hidden", Value = string.Empty },
-                            new() { Label = "الجهة المطلوب منها التوضيح", Name = "p03", Type = "select", Options = clarificationTargetDsdOptions, Required = true, ColCss = "6", Select2 = true },
-                            new() { Label = "سبب طلب التوضيح", Name = "p04", Type = "select", Options = clarificationReasonOptions, Required = true, ColCss = "6", Select2 = true },
-                            new() { Label = "ملاحظات الطلب", Name = "p05", Type = "textarea", Required = true, ColCss = "6", Placeholder = "اكتب تفاصيل التوضيح المطلوب" }
-                        }
-                    },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "in", Value = "PAUSED,CLARIFICATION,RESOLVED,CLOSED,REJECTED", Message = "متاح فقط للتذاكر النشطة غير الموقوفة أو المغلقة", Priority = 1 }
-                        }
-                    }
+                    Guards = ShowOnlyFor("PAUSED", notAssignedToMe)
                 });
             }
 
@@ -898,7 +710,7 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                     Color = "primary",
                     OpenModal = true,
                     ModalTitle = "الرد على التوضيح",
-                    Placement = TableActionPlacement.ActionsMenu,
+                    Placement = TableActionPlacement.RowEnd,
                     RequireSelection = true,
                     MinSelection = 1,
                     MaxSelection = 1,
@@ -941,27 +753,20 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             new() { Label = "الرد", Name = "p02", Type = "textarea", Required = true, ColCss = "12", Placeholder = "اكتب الرد على طلب التوضيح" }
                         }
                     },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "neq", Value = "CLARIFICATION", Message = "متاح فقط للتذاكر التي تنتظر توضيحاً", Priority = 1 }
-                        }
-                    }
+                    Guards = ShowOnlyFor("CLARIFICATION", clarificationForOtherUnit)
                 });
             }
 
-            if (canRAISE_ARBITRATION)
+            if (canSUBMIT_QUALITY_REVIEW)
             {
                 ticketActions.Add(new TableAction
                 {
-                    Label = "تحكيم",
-                    Icon = "fa fa-gavel",
-                    Color = "info",
+                    Label = "نتيجة المراجعة",
+                    Icon = "fa fa-clipboard-check",
+                    Color = "primary",
                     OpenModal = true,
-                    ModalTitle = "تحكيم",
-                    Placement = TableActionPlacement.ActionsMenu,
+                    ModalTitle = "نتيجة المراجعة",
+                    Placement = TableActionPlacement.RowEnd,
                     RequireSelection = true,
                     MinSelection = 1,
                     MaxSelection = 1,
@@ -969,13 +774,13 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                     OnBeforeOpenJs = "sfRouteEditForm(table, act);",
                     OpenForm = new FormConfig
                     {
-                        FormId = "arbitrationForm",
+                        FormId = "qualityReviewForm",
                         Method = "post",
                         ActionUrl = "/crud/insert",
                         Fields = new List<FieldConfig>
                         {
                             new() { Name = "pageName_", Type = "hidden", Value = PageName },
-                            new() { Name = "ActionType", Type = "hidden", Value = "RAISE_ARBITRATION" },
+                            new() { Name = "ActionType", Type = "hidden", Value = "SUBMIT_QUALITY_REVIEW" },
                             new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                             new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
                             new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
@@ -984,18 +789,247 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             new() { Name = rowIdField, Type = "hidden" },
                             // hidden p01 actually posted to SP
                             new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
-                            new() { Label = "السبب", Name = "p02", Type = "select", Options = arbReasonOptions, ColCss = "12" },
+                            new() { Label = "النتيجة", Name = "p02", Type = "select", Options = qrResultOptions, Required = true, ColCss = "6" },
+                            new() { Label = "النطاق", Name = "p03", Type = "text", ColCss = "6" },
                             new() { Label = "ملاحظات", Name = "p04", Type = "text", ColCss = "12" }
                         }
                     },
-                    Guards = new TableActionGuards
+                    Guards = ShowOnlyFor("RESOLVED", noQualityReview, reviewPending, executedByMe)
+                });
+            }
+
+            if (canFINALIZE_QUALITY_REVIEW)
+            {
+                ticketActions.Add(new TableAction
+                {
+                    Label = "اعتماد المراجعة",
+                    Icon = "fa fa-check-double",
+                    Color = "primary",
+                    OpenModal = true,
+                    ModalTitle = "اعتماد المراجعة",
+                    Placement = TableActionPlacement.RowEnd,
+                    RequireSelection = true,
+                    MinSelection = 1,
+                    MaxSelection = 1,
+                    IsEdit = true,
+                    OnBeforeOpenJs = "sfRouteEditForm(table, act);",
+                    OpenForm = new FormConfig
                     {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
+                        FormId = "finalizeQRForm",
+                        Method = "post",
+                        ActionUrl = "/crud/insert",
+                        Fields = new List<FieldConfig>
                         {
-                            new() { Field = "ticketStatusCode", Op = "notin", Value = "IN_PROGRESS,CLARIFICATION", Message = "متاح فقط للتذاكر قيد العمل", Priority = 1 }
+                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
+                            new() { Name = "ActionType", Type = "hidden", Value = "FINALIZE_QUALITY_REVIEW" },
+                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
+                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
+                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
+                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
+                            // selection context
+                            new() { Name = rowIdField, Type = "hidden" },
+                            // hidden p01 actually posted to SP
+                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
+                            new() { Label = "ملاحظات", Name = "p02", Type = "text", ColCss = "12" }
                         }
-                    }
+                    },
+                    Guards = ShowOnlyFor("RESOLVED", noQualityReview, reviewNotPending, executedByMe)
+                });
+            }
+
+            if (canPAUSE_TICKET)
+            {
+                ticketActions.Add(new TableAction
+                {
+                    Label = "إيقاف مؤقت",
+                    Icon = "fa fa-pause",
+                    Color = "warning",
+                    OpenModal = true,
+                    ModalTitle = "إيقاف مؤقت",
+                    Placement = TableActionPlacement.RowEndMenu,
+                    RequireSelection = true,
+                    MinSelection = 1,
+                    MaxSelection = 1,
+                    IsEdit = true,
+                    OnBeforeOpenJs = "sfRouteEditForm(table, act);",
+                    OpenForm = new FormConfig
+                    {
+                        FormId = "pauseTicketForm",
+                        Method = "post",
+                        ActionUrl = "/crud/insert",
+                        Fields = new List<FieldConfig>
+                        {
+                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
+                            new() { Name = "ActionType", Type = "hidden", Value = "PAUSE_TICKET" },
+                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
+                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
+                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
+                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
+                            // selection context
+                            new() { Name = rowIdField, Type = "hidden" },
+                            // hidden p01 actually posted to SP
+                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
+                            new() { Label = "السبب", Name = "p02", Type = "select", Options = pauseReasonOptions, ColCss = "12" },
+                            new() { Label = "ملاحظات", Name = "p03", Type = "text", ColCss = "12" }
+                        }
+                    },
+                    Guards = ShowOnlyFor("IN_PROGRESS", notAssignedToMe)
+                });
+            }
+
+            if (canREQUEST_CLARIFICATION)
+            {
+                ticketActions.Add(new TableAction
+                {
+                    Label = "طلب توضيح",
+                    Icon = "fa fa-circle-question",
+                    Color = "orange",
+                    OpenModal = true,
+                    ModalTitle = "طلب توضيح",
+                    Placement = TableActionPlacement.RowEndMenu,
+                    RequireSelection = true,
+                    MinSelection = 1,
+                    MaxSelection = 1,
+                    IsEdit = true,
+                    OnBeforeOpenJs = @"
+                        var r = row || table.getSelectedRows?.()[0];
+                        var fs = act.openForm && act.openForm.fields;
+                        if (fs && r) {
+                            fs.forEach(function(f) {
+                                if (f.name === 'p02') f.value = '';
+                                if (f.name === 'p03') f.value = r.currentDSDID_FK || r['currentDSDID_FK'] || '';
+                                if (f.name === 'p04') f.value = '';
+                                if (f.name === 'p05') f.value = '';
+                            });
+                        }
+                    ",
+                    OpenForm = new FormConfig
+                    {
+                        FormId = "requestClarificationForm",
+                        Method = "post",
+                        ActionUrl = "/crud/insert",
+                        Fields = new List<FieldConfig>
+                        {
+                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
+                            new() { Name = "ActionType", Type = "hidden", Value = "REQUEST_CLARIFICATION" },
+                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
+                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
+                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
+                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
+                            // selection context
+                            new() { Name = rowIdField, Type = "hidden" },
+                            // hidden p01 actually posted to SP
+                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
+                            new() { Name = "p02", Type = "hidden", Value = string.Empty },
+                            new() { Label = "الجهة المطلوب منها التوضيح", Name = "p03", Type = "select", Options = clarificationTargetDsdOptions, Required = true, ColCss = "6", Select2 = true },
+                            new() { Label = "سبب طلب التوضيح", Name = "p04", Type = "select", Options = clarificationReasonOptions, Required = true, ColCss = "6", Select2 = true },
+                            new() { Label = "ملاحظات الطلب", Name = "p05", Type = "textarea", Required = true, ColCss = "6", Placeholder = "اكتب تفاصيل التوضيح المطلوب" }
+                        }
+                    },
+                    Guards = ShowOnlyFor("NEW,ROUTED,ASSIGNED,IN_PROGRESS", unrelatedToMe)
+                });
+            }
+
+            if (canREASSIGN_TICKET)
+            {
+                ticketActions.Add(new TableAction
+                {
+                    Label = "إسناد",
+                    Icon = "fa fa-user-plus",
+                    Color = "warning",
+                    OpenModal = true,
+                    ModalTitle = "إسناد",
+                    Placement = TableActionPlacement.RowEndMenu,
+                    RequireSelection = true,
+                    MinSelection = 1,
+                    MaxSelection = 1,
+                    IsEdit = true,
+                    // يفتح النموذج على الجهة والموظفين الحاليين، فتصبح الإضافة أو الإزالة تعديلاً على القائمة
+                    Meta = new Dictionary<string, object?>
+                    {
+                        ["formParamMap"] = new Dictionary<string, string>
+                        {
+                            ["p02"] = "reassignUserIDs",
+                            ["p03"] = "reassignDSDID"
+                        }
+                    },
+                    OnBeforeOpenJs = "sfRouteEditForm(table, act);",
+                    OpenForm = new FormConfig
+                    {
+                        FormId = "reassignTicketForm",
+                        Method = "post",
+                        ActionUrl = "/crud/insert",
+                        Fields = new List<FieldConfig>
+                        {
+                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
+                            new() { Name = "ActionType", Type = "hidden", Value = "REASSIGN_TICKET" },
+                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
+                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
+                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
+                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
+                            // selection context
+                            new() { Name = rowIdField, Type = "hidden" },
+                            // hidden p01 actually posted to SP
+                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
+                            new() { Label = "القسم المستلم", Name = "p03", Type = "select", Options = dsdOptions, Required = true, ColCss = "12", Select2 = true },
+                            new()
+                            {
+                                Label = "الموظفون",
+                                Name = "p02",
+                                Type = "select",
+                                Multiple = true,
+                                Select2Placeholder = "اختر موظفًا أو أكثر",
+                                HelpText = "أضف موظفًا أو أزل من لم يعد مسؤولًا. لأي واحد منهم تنفيذ العمل على التذكرة وإنهاؤه",
+                                Options = new List<OptionItem>(),
+                                Required = true,
+                                ColCss = "12",
+                                Select2 = true,
+                                DependsOn = "p03",
+                                DependsUrl = "/crud/DDLFiltered?FK=DSDID&textcol=fullName_A&ValueCol=usersID&PageName=TicketList&TableIndex=11"
+                            }
+                        }
+                    },
+                    Guards = ShowOnlyFor("ASSIGNED,IN_PROGRESS,PAUSED,CLARIFICATION", outsideMyUnit)
+                });
+            }
+
+            if (canUPDATE_PRIORITY)
+            {
+                ticketActions.Add(new TableAction
+                {
+                    Label = "تعديل الأولوية",
+                    Icon = "fa fa-signal",
+                    Color = "warning",
+                    OpenModal = true,
+                    ModalTitle = "تعديل الأولوية",
+                    Placement = TableActionPlacement.RowEndMenu,
+                    RequireSelection = true,
+                    MinSelection = 1,
+                    MaxSelection = 1,
+                    IsEdit = true,
+                    OnBeforeOpenJs = "sfRouteEditForm(table, act);",
+                    OpenForm = new FormConfig
+                    {
+                        FormId = "updatePriorityForm",
+                        Method = "post",
+                        ActionUrl = "/crud/insert",
+                        Fields = new List<FieldConfig>
+                        {
+                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
+                            new() { Name = "ActionType", Type = "hidden", Value = "UPDATE_PRIORITY" },
+                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
+                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
+                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
+                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
+                            // selection context
+                            new() { Name = rowIdField, Type = "hidden" },
+                            // hidden p01 actually posted to SP
+                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
+                            new() { Label = "الأولوية الجديدة", Name = "p02", Type = "select", Options = actionPriorityOptions, Required = true, ColCss = "12", Select2 = true },
+                            new() { Label = "ملاحظات", Name = "p03", Type = "text", ColCss = "12" }
+                        }
+                    },
+                    Guards = ShowOnlyFor("NEW,ROUTED,ASSIGNED,IN_PROGRESS,CLARIFICATION,PAUSED,REOPENED", outsideMyUnit)
                 });
             }
 
@@ -1008,7 +1042,7 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                     Color = "secondary",
                     OpenModal = true,
                     ModalTitle = "تذكرة فرعية",
-                    Placement = TableActionPlacement.ActionsMenu,
+                    Placement = TableActionPlacement.RowEndMenu,
                     RequireSelection = true,
                     MinSelection = 1,
                     MaxSelection = 1,
@@ -1052,74 +1086,20 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             new() { Label = "الفئة", Name = "p03", Type = "select", Options = actionClassOptions, ColCss = "6" }
                         }
                     },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "notin", Value = "IN_PROGRESS,CLARIFICATION", Message = "متاح فقط للتذاكر قيد العمل", Priority = 1 },
-                            new() { Field = "allowsChildTickets", Op = "neq", Value = "True", Message = "هذه التذكرة لا تسمح بتذاكر فرعية", Priority = 2 }
-                        }
-                    }
+                    Guards = ShowOnlyFor("IN_PROGRESS", notAssignedToMe, childTicketsNotAllowed)
                 });
             }
 
-            if (canRESUME_TICKET)
+            if (canRAISE_ARBITRATION)
             {
                 ticketActions.Add(new TableAction
                 {
-                    Label = "استئناف",
-                    Icon = "fa fa-play-circle",
-                    Color = "success",
-                    OpenModal = true,
-                    ModalTitle = "استئناف",
-                    RequireSelection = true,
-                    MinSelection = 1,
-                    MaxSelection = 1,
-                    IsEdit = true,
-                    Placement = TableActionPlacement.ActionsMenu,
-                    OnBeforeOpenJs = "sfRouteEditForm(table, act);",
-                    OpenForm = new FormConfig
-                    {
-                        FormId = "resumeTicketForm",
-                        Method = "post",
-                        ActionUrl = "/crud/insert",
-                        Fields = new List<FieldConfig>
-                        {
-                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
-                            new() { Name = "ActionType", Type = "hidden", Value = "RESUME_TICKET" },
-                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
-                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
-                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
-                            // selection context
-                            new() { Name = rowIdField, Type = "hidden" },
-                            // hidden p01 actually posted to SP
-                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
-                            new() { Label = "ملاحظات", Name = "p02", Type = "text", ColCss = "12" }
-                        }
-                    },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "neq", Value = "PAUSED", Message = "متاح فقط للتذاكر المتوقفة مؤقتاً", Priority = 1 },
-                            new() { Field = "assignedUserID_FK", Op = "neq", Value = usersId, Message = "متاح فقط للموظف المسند إليه التذكرة", Priority = 2 }
-                        }
-                    }
-                });
-            }
-
-            if (canSUBMIT_QUALITY_REVIEW)
-            {
-                ticketActions.Add(new TableAction
-                {
-                    Label = "مراجعة جودة",
-                    Icon = "fa fa-clipboard-check",
+                    Label = "تحكيم",
+                    Icon = "fa fa-gavel",
                     Color = "info",
                     OpenModal = true,
-                    ModalTitle = "مراجعة جودة",
+                    ModalTitle = "تحكيم",
+                    Placement = TableActionPlacement.RowEndMenu,
                     RequireSelection = true,
                     MinSelection = 1,
                     MaxSelection = 1,
@@ -1127,13 +1107,13 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                     OnBeforeOpenJs = "sfRouteEditForm(table, act);",
                     OpenForm = new FormConfig
                     {
-                        FormId = "qualityReviewForm",
+                        FormId = "arbitrationForm",
                         Method = "post",
                         ActionUrl = "/crud/insert",
                         Fields = new List<FieldConfig>
                         {
                             new() { Name = "pageName_", Type = "hidden", Value = PageName },
-                            new() { Name = "ActionType", Type = "hidden", Value = "SUBMIT_QUALITY_REVIEW" },
+                            new() { Name = "ActionType", Type = "hidden", Value = "RAISE_ARBITRATION" },
                             new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
                             new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
                             new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
@@ -1142,64 +1122,11 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             new() { Name = rowIdField, Type = "hidden" },
                             // hidden p01 actually posted to SP
                             new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
-                            new() { Label = "النتيجة", Name = "p02", Type = "select", Options = qrResultOptions, Required = true, ColCss = "6" },
-                            new() { Label = "النطاق", Name = "p03", Type = "text", ColCss = "6" },
+                            new() { Label = "السبب", Name = "p02", Type = "select", Options = arbReasonOptions, ColCss = "12" },
                             new() { Label = "ملاحظات", Name = "p04", Type = "text", ColCss = "12" }
                         }
                     },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "neq", Value = "RESOLVED", Message = "متاح فقط للتذاكر المحلولة", Priority = 1 }
-                        }
-                    }
-                });
-            }
-
-            if (canFINALIZE_QUALITY_REVIEW)
-            {
-                ticketActions.Add(new TableAction
-                {
-                    Label = "إنهاء المراجعة",
-                    Icon = "fa fa-check-double",
-                    Color = "success",
-                    OpenModal = true,
-                    ModalTitle = "إنهاء المراجعة",
-                    RequireSelection = true,
-                    MinSelection = 1,
-                    MaxSelection = 1,
-                    IsEdit = true,
-                    OnBeforeOpenJs = "sfRouteEditForm(table, act);",
-                    OpenForm = new FormConfig
-                    {
-                        FormId = "finalizeQRForm",
-                        Method = "post",
-                        ActionUrl = "/crud/insert",
-                        Fields = new List<FieldConfig>
-                        {
-                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
-                            new() { Name = "ActionType", Type = "hidden", Value = "FINALIZE_QUALITY_REVIEW" },
-                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
-                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
-                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
-                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
-                            // selection context
-                            new() { Name = rowIdField, Type = "hidden" },
-                            // hidden p01 actually posted to SP
-                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
-                            new() { Label = "ملاحظات", Name = "p02", Type = "text", ColCss = "12" }
-                        }
-                    },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "neq", Value = "RESOLVED", Message = "متاح فقط للتذاكر المحلولة", Priority = 1 }
-                        }
-                    }
+                    Guards = ShowOnlyFor("IN_PROGRESS", notAssignedToMe)
                 });
             }
 
@@ -1210,9 +1137,9 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                     Label = "إغلاق",
                     Icon = "fa fa-lock",
                     Color = "success",
-                    Placement = TableActionPlacement.ActionsMenu,
                     OpenModal = true,
                     ModalTitle = "إغلاق",
+                    Placement = TableActionPlacement.RowEndMenu,
                     RequireSelection = true,
                     MinSelection = 1,
                     MaxSelection = 1,
@@ -1238,14 +1165,7 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             new() { Label = "ملاحظات", Name = "p02", Type = "text", ColCss = "12" }
                         }
                     },
-                    Guards = new TableActionGuards
-                    {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
-                        {
-                            new() { Field = "ticketStatusCode", Op = "neq", Value = "RESOLVED", Message = "متاح فقط للتذاكر المحلولة", Priority = 1 }
-                        }
-                    }
+                    Guards = ShowOnlyFor("RESOLVED", outsideMyUnit, needsQualityReview)
                 });
             }
 
@@ -1256,9 +1176,9 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                     Label = "إعادة فتح",
                     Icon = "fa fa-redo",
                     Color = "warning",
-                    Placement = TableActionPlacement.ActionsMenu,
                     OpenModal = true,
                     ModalTitle = "إعادة فتح",
+                    Placement = TableActionPlacement.RowEndMenu,
                     RequireSelection = true,
                     MinSelection = 1,
                     MaxSelection = 1,
@@ -1284,14 +1204,46 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             new() { Label = "السبب", Name = "p02", Type = "text", ColCss = "12" }
                         }
                     },
-                    Guards = new TableActionGuards
+                    Guards = ShowOnlyFor("RESOLVED,CLOSED", outsideMyUnit)
+                });
+            }
+
+            if (canREJECT_TICKET)
+            {
+                ticketActions.Add(new TableAction
+                {
+                    Label = "رفض",
+                    Icon = "fa fa-ban",
+                    Color = "danger",
+                    OpenModal = true,
+                    ModalTitle = "رفض",
+                    Placement = TableActionPlacement.RowEndMenu,
+                    RequireSelection = true,
+                    MinSelection = 1,
+                    MaxSelection = 1,
+                    IsEdit = true,
+                    OnBeforeOpenJs = "sfRouteEditForm(table, act);",
+                    OpenForm = new FormConfig
                     {
-                        AppliesTo = "any",
-                        DisableWhenAny = new List<TableActionRule>
+                        FormId = "rejectTicketForm",
+                        Method = "post",
+                        ActionUrl = "/crud/insert",
+                        Fields = new List<FieldConfig>
                         {
-                            new() { Field = "ticketStatusCode", Op = "neq", Value = "CLOSED", Message = "متاح فقط للتذاكر المغلقة", Priority = 1 }
+                            new() { Name = "pageName_", Type = "hidden", Value = PageName },
+                            new() { Name = "ActionType", Type = "hidden", Value = "REJECT_TICKET" },
+                            new() { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
+                            new() { Name = "redirectAction",     Type = "hidden", Value = PageName },
+                            new() { Name = "redirectController", Type = "hidden", Value = ControllerName },
+                            new() { Name = "__RequestVerificationToken", Type = "hidden", Value = requestToken },
+                            // selection context
+                            new() { Name = rowIdField, Type = "hidden" },
+                            // hidden p01 actually posted to SP
+                            new() { Name = "p01", Type = "hidden", MirrorName = "ticketID" },
+                            new() { Label = "سبب الرفض", Name = "p02", Type = "text", Required = true, ColCss = "12" }
                         }
-                    }
+                    },
+                    Guards = ShowOnlyFor("NEW,REOPENED", outsideMyUnit)
                 });
             }
 

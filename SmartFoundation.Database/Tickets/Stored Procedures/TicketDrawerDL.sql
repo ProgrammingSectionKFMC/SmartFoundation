@@ -99,12 +99,7 @@ BEGIN
                 FROM dbo.V_GetFullStructureForDSD f WHERE f.[DSDID] = t.[currentDSDID_FK]) AS [currentDSDName_A]
              , t.[currentQueueDistributorID_FK]
              , t.[assignedUserID_FK]
-             , LTRIM(RTRIM(
-                   ISNULL(aud.firstName_A, N'') + N' ' +
-                   ISNULL(aud.secondName_A, N'') + N' ' +
-                   ISNULL(aud.thirdName_A, N'') + N' ' +
-                   ISNULL(aud.lastName_A, N'')
-               )) AS [assignedUserName]
+             , ISNULL(asg.[assignedUserNames], N'') AS [assignedUserName]
              , t.[locationBuildingNo]
              , t.[locationUnitNo]
              , COALESCE(t.[locationArea_A], t.[locationArea]) AS [locationArea]
@@ -119,8 +114,13 @@ BEGIN
              , sla.[targetMinutes]    AS [slaTargetMinutes]
              , sla.[isBreached]       AS [slaIsBreached]
              , sla.[slaTypeCode]      AS [slaTypeCode]
+             , sla.[slaStateCode]     AS [slaStateCode]
              , t.[entryDate]
+             -- نفس شرط UPLOAD_ATTACHMENT في Tickets.TicketSP (تعديل 14)
+             , CAST(CASE WHEN rel.[isAssignee] = 1 OR rel.[isInUnit] = 1 OR rel.[isRequester] = 1 OR rel.[isAskedForClarification] = 1
+                    THEN 1 ELSE 0 END AS BIT) AS [canAttach]
          FROM [Tickets].[Ticket] t
+         OUTER APPLY [Tickets].[ft_UserTicketRelation](t.[ticketID], @entryData) rel
          LEFT JOIN [Tickets].[Service] svc ON t.[serviceID_FK] = svc.[serviceID]
          LEFT JOIN [Tickets].[TicketClass] tc ON t.[ticketClassID_FK] = tc.[ticketClassID]
          LEFT JOIN [Tickets].[RequesterType] rt ON t.[requesterTypeID_FK] = rt.[requesterTypeID]
@@ -138,18 +138,8 @@ BEGIN
                AND ud.userActive = 1
              ORDER BY ud.entryDate DESC, ud.usersDetailsID DESC
          ) rud
-         -- Assigned user name (active details row only)
-         OUTER APPLY (
-             SELECT TOP 1
-                   CASE WHEN ud.firstName_A IS NULL OR ud.firstName_A NOT LIKE N'%[ء-ي]%' THEN ud.firstName_E ELSE ud.firstName_A END AS firstName_A
-                 , CASE WHEN ud.secondName_A IS NULL OR ud.secondName_A NOT LIKE N'%[ء-ي]%' THEN ud.secondName_E ELSE ud.secondName_A END AS secondName_A
-                 , CASE WHEN ud.thirdName_A IS NULL OR ud.thirdName_A NOT LIKE N'%[ء-ي]%' THEN ud.thirdName_E ELSE ud.thirdName_A END AS thirdName_A
-                 , CASE WHEN ud.lastName_A IS NULL OR ud.lastName_A NOT LIKE N'%[ء-ي]%' THEN ud.lastName_E ELSE ud.lastName_A END AS lastName_A
-             FROM dbo.UsersDetails ud
-             WHERE ud.usersID_FK = t.[assignedUserID_FK]
-               AND ud.userActive = 1
-             ORDER BY ud.entryDate DESC, ud.usersDetailsID DESC
-         ) aud
+         -- Names of all assignees
+         OUTER APPLY [Tickets].[ft_TicketAssigneeSummary](t.[ticketID]) asg
          -- تعديل 05: جلب اسم المستفيد من بيانات السكن عند البلاغات المقدمة بواسطة مستفيد.
          OUTER APPLY (
              SELECT TOP (1) r.[FullName_A] AS [ResidentName_A]
@@ -159,8 +149,8 @@ BEGIN
          ) rres
          -- Resolution SLA
          OUTER APPLY (
-             SELECT TOP 1 sl.[elapsedMinutes], sl.[targetMinutes], sl.[isBreached], sl.[slaTypeCode]
-             FROM [Tickets].[TicketSLA] sl
+             SELECT TOP 1 sl.[elapsedMinutes], sl.[targetMinutes], sl.[isBreached], sl.[slaTypeCode], sl.[slaStateCode]
+             FROM [Tickets].[V_TicketSLA] sl
              WHERE sl.[ticketID_FK] = t.[ticketID]
                AND sl.[slaTypeCode] = N'RESOLUTION'
                AND sl.[ticketSLAActive] = 1

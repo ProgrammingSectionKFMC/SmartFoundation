@@ -439,6 +439,7 @@ SecurtiyReport/
 
 # Runtime uploads
 SmartFoundation.Mvc/wwwroot/uploads/
+SmartFoundation.Mvc/PrivateUploads/
 
 # Local Git inspection files
 git-db-log.txt

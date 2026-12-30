@@ -6,3 +6,18 @@
 @await Component.InvokeAsync("SmartRenderer", new { model = Model })
 
 <link rel="stylesheet" href="~/css/ticket-drawer.css" asp-append-version="true" />
+
+<script>
+    // Ticket notifications link to /Ticket/TicketList?ticket={ticketID}: open that ticket's drawer.
+    document.addEventListener('DOMContentLoaded', function () {
+        const url = new URL(window.location.href);
+        const ticketId = url.searchParams.get('ticket');
+        if (!/^[1-9]\d*$/.test(ticketId || '')) return;
+
+        // Drop the parameter so a refresh does not reopen the drawer.
+        url.searchParams.delete('ticket');
+        history.replaceState(history.state, '', url);
+
+        window.SmartDrawer?.openRemote('sf-ticket-drawer', '/Ticket/TicketDrawer/' + ticketId);
+    });
+</script>

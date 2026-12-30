@@ -354,6 +354,7 @@
 
                                 <button type="button"
                                         class="btn"
+                                        x-show="!isActionHidden(act.action)"
                                         x-bind:class="[
                                             'btn-' + (act.action.color ?? 'secondary'),
                                     !act.enable || isToolbarSelectionBlocked(act.action) ? 'cursor-not-allowed opacity-50' : ''
@@ -398,6 +399,7 @@
                                                   x-bind:key="actIdx">
 
                                             <span class="sf-tipwrap"
+                                                  x-show="!isActionHidden(act.action)"
                                                   x-bind:data-tip="!act.enable ? 'هذا الإجراء غير متاح حالياً' : isToolbarSelectionBlocked(act.action) ? 'يتطلب اختيار صف' : null">
 
                                                 <button type="button"
@@ -799,7 +801,7 @@
 
                                 <td x-show="hasRowEndActions()" x-cloak class="td-cell col-row-actions" x-on:click.stop>
                                     <div class="sf-row-actions">
-                                        <template x-for="(act, actIdx) in rowEndActions()" x-bind:key="`${actIdx}-${row[rowIdField] ?? idx}`">
+                                        <template x-for="(act, actIdx) in visibleRowEndActions(row)" x-bind:key="`${actIdx}-${row[rowIdField] ?? idx}`">
                                             <button type="button"
                                                     class="btn"
                                                     x-bind:class="'btn-' + (act.action.color ?? 'secondary')"
@@ -821,7 +823,7 @@
                                              x-on:keydown.escape.window="open=false"
                                              x-on:resize.window="open && placePanel()"
                                              x-on:scroll.window="open && placePanel()"
-                                             x-show="rowEndMenuActions().length > 0"
+                                             x-show="visibleRowEndMenuActions(row).length > 0"
                                              x-cloak>
                                             <button type="button"
                                                     class="btn btn-secondary sf-row-menu__btn"
@@ -835,7 +837,7 @@
                                                  x-transition
                                                  x-ref="panel"
                                                  class="sf-row-menu__panel">
-                                                <template x-for="(act, actIdx) in rowEndMenuActions()" x-bind:key="`menu-${actIdx}-${row[rowIdField] ?? idx}`">
+                                                <template x-for="(act, actIdx) in visibleRowEndMenuActions(row)" x-bind:key="`menu-${actIdx}-${row[rowIdField] ?? idx}`">
                                                     <button type="button"
                                                             class="sf-row-menu__item"
                                                             x-on:click.stop="runRowAction(act.action, row); open=false">

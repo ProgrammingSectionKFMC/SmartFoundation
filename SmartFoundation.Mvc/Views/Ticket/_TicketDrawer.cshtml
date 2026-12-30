@@ -1,4 +1,6 @@
-@model SmartFoundation.Mvc.Controllers.Tickets.TicketDrawerViewModel
+@using SmartFoundation.Application.Services
+@using SmartFoundation.Mvc.Controllers.Tickets
+@model TicketDrawerViewModel
 @{
     string V(IDictionary<string, object?> row, params string[] keys)
     {
@@ -41,6 +43,12 @@
     int.TryParse(V(t, "slaElapsedMinutes"), out var slaElapsed);
     int.TryParse(V(t, "slaTargetMinutes"), out var slaTarget);
     var slaBreached = B(t, "slaIsBreached");
+    var slaState = V(t, "slaStateCode") switch
+    {
+        "PAUSED" => "متوقف مؤقتاً",
+        "COMPLETED" => "انتهى الاحتساب",
+        _ => ""
+    };
     var slaPercent = slaTarget > 0 ? Math.Min(100, (int)Math.Round(slaElapsed * 100.0 / slaTarget)) : 0;
     var slaTone = slaBreached ? "danger" : slaPercent >= 75 ? "warning" : "success";
 
@@ -114,16 +122,16 @@
     const string InList = "في قائمة التذاكر";
     (string Step, string Who, string Button) next = statusCode switch
     {
-        "NEW" => ("توجيه التذكرة إلى الجهة المختصة", "مشرف التذاكر", $"زر «توجيه» {InList}"),
-        "ROUTED" => ($"تعيين موظف من {unitText}", $"مشرف {unitText}", $"زر «تعيين» {InList}"),
+        "NEW" => ("توجيه التذكرة إلى الجهة المختصة", "مشرف التذاكر", $"زر «إسناد» {InList}"),
+        "ROUTED" => ($"تعيين موظف من {unitText}", $"مشرف {unitText}", $"زر «إسناد» {InList}"),
         "ASSIGNED" => ("بدء العمل على التذكرة", assigneeText, $"زر «بدء العمل» {InList}"),
         "REOPENED" => ("بدء العمل من جديد", assigneeText, $"زر «بدء العمل» {InList}"),
-        "IN_PROGRESS" => ("تنفيذ العمل ثم حل التذكرة", assigneeText, $"زر «حل» {InList}"),
+        "IN_PROGRESS" => ("تنفيذ العمل ثم إنهاؤه", assigneeText, $"زر «إنهاء العمل» {InList}"),
         "CLARIFICATION" => ("الرد على طلب التوضيح", "الجهة المطلوب منها التوضيح", $"زر «الرد على التوضيح» {InList}"),
         "PAUSED" => ("استئناف العمل بعد زوال سبب الإيقاف", assigneeText, $"زر «استئناف» {InList}"),
         "ARBITRATION" => ("قرار التحكيم: تأييد أو تحويل لجهة أخرى", "لجنة التحكيم", "زر «قرار التحكيم» في صندوق التحكيم (إدارة نظام التذاكر)"),
-        "RESOLVED" when needsQuality && reviewPending => ("اعتماد نتيجة مراجعة الجودة", "مشرف الجودة", $"زر «إنهاء المراجعة» {InList}"),
-        "RESOLVED" when needsQuality => ("تسجيل نتيجة مراجعة الجودة", "مراجع الجودة", $"زر «مراجعة جودة» {InList}"),
+        "RESOLVED" when needsQuality && reviewPending => ("اعتماد نتيجة مراجعة الجودة", "مشرف الجودة", $"زر «اعتماد المراجعة» {InList}"),
+        "RESOLVED" when needsQuality => ("تسجيل نتيجة مراجعة الجودة", "مراجع الجودة", $"زر «نتيجة المراجعة» {InList}"),
         "RESOLVED" => ("الإغلاق النهائي للتذكرة", "مشرف التذاكر", $"زر «إغلاق» {InList}"),
         "CLOSED" => ("لا يوجد — التذكرة مغلقة", "", ""),
         "REJECTED" => ("لا يوجد — التذكرة مرفوضة", "", ""),
@@ -238,7 +246,7 @@
     {
         <section class="td-card td-sla td-sla-@slaTone">
             <div class="td-sla-head">
-                <span><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> اتفاقية مستوى الخدمة @X(t, "slaTypeCode")</span>
+                <span><i class="fa-solid fa-stopwatch" aria-hidden="true"></i> مدة إنجاز التذكرة (SLA)@(slaState.Length > 0 ? $" - {slaState}" : "")</span>
                 <strong>@(slaBreached ? "متجاوزة" : $"{slaPercent}%")</strong>
             </div>
             <div class="td-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@slaPercent">
@@ -396,19 +404,27 @@
         </section>
     }
 
-    @if (Model.Attachments.Count > 0)
+    @if (Model.Attachments.Count > 0 || Model.CanUploadAttachment)
     {
-        <section class="td-card">
+        <section class="td-card" data-td-attachments>
             <h4 class="td-section-title">
                 <i class="fa-solid fa-paperclip" aria-hidden="true"></i> المرفقات
                 <span class="td-count">@Model.Attachments.Count</span>
             </h4>
+            @if (Model.Attachments.Count == 0)
+            {
+                <p class="td-empty">لا توجد مرفقات</p>
+            }
             <ul class="td-list">
                 @foreach (var a in Model.Attachments)
                 {
                     var path = V(a, "filePath").TrimStart('/');
                     <li>
-                        @if (!string.IsNullOrEmpty(path))
+                        @if (path.StartsWith(TicketController.AttachmentPathPrefix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            <a class="td-link" href="@Url.Action("TicketAttachment", "Ticket", new { ticketId = V(t, "ticketID"), attachmentId = V(a, "ticketAttachmentID") })" target="_blank" rel="noopener">@X(a, "fileName")</a>
+                        }
+                        else if (!string.IsNullOrEmpty(path))
                         {
                             <a class="td-link" href="~/@path" target="_blank" rel="noopener">@X(a, "fileName")</a>
                         }
@@ -420,6 +436,20 @@
                     </li>
                 }
             </ul>
+            @if (Model.CanUploadAttachment)
+            {
+                <form class="td-upload" action="@Url.Action("UploadTicketAttachment", "Ticket")" method="post"
+                      enctype="multipart/form-data" data-ticket-attachment-form data-ticket-no="@V(t, "ticketNo")"
+                      data-max-bytes="@TicketAttachmentFilePolicy.MaxFileSizeBytes">
+                    <input type="hidden" name="ticketId" value="@V(t, "ticketID")" />
+                    <label class="td-upload-button">
+                        <i class="fa-solid fa-upload" aria-hidden="true"></i>
+                        <span data-upload-label>إضافة مرفق</span>
+                        <input type="file" name="file" accept="@TicketAttachmentFilePolicy.AcceptAttribute" multiple />
+                    </label>
+                    <span class="td-list-meta">PDF، صور JPG و PNG، Word و Excel — حتى @(TicketAttachmentFilePolicy.MaxFileSizeBytes / (1024 * 1024)) MB للملف</span>
+                </form>
+            }
         </section>
     }
 </div>

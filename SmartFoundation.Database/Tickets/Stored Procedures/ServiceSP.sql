@@ -402,8 +402,8 @@
                      , [assignmentTargetMinutes]            = ISNULL(@assignmentTargetMinutes, [assignmentTargetMinutes])
                      , [operationalCompletionTargetMinutes] = ISNULL(@operationalCompletionTargetMinutes, [operationalCompletionTargetMinutes])
                      , [finalClosureTargetMinutes]          = ISNULL(@finalClosureTargetMinutes, [finalClosureTargetMinutes])
-                     , [entryData] = ISNULL(ISNULL([entryData],N'') + N',' + @entryData, [entryData])
-                     , [hostName]  = ISNULL(ISNULL(@hostName,N'') + N',' + [hostName], [hostName])
+                     , [entryData] = @entryData -- التاريخ في AuditLog؛ التجميع كان يتجاوز طول العمود
+                     , [hostName]  = @hostName
                  WHERE [serviceID_FK] = @serviceID
                    AND [priorityID_FK] = @priorityID_FK
                    AND [idaraID_FK] = @idaraID_FK

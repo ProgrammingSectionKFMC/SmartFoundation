@@ -89,6 +89,7 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
             bool canDELETEQUALITYREVIEWRESULT = false;
             bool canDECIDE_ARBITRATION = false;
             bool canCANCEL_ARBITRATION = false;
+            bool canMANAGESLAPOLICIES = false;
 
             var rowsList = new List<Dictionary<string, object?>>();
             var dynamicColumns = new List<TableColumn>();
@@ -106,12 +107,15 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
             var dynamicColumns_dt13 = new List<TableColumn>();
             var rowsList_dt14 = new List<Dictionary<string, object?>>();
             var dynamicColumns_dt14 = new List<TableColumn>();
+            var rowsList_dt5 = new List<Dictionary<string, object?>>();
+            var dynamicColumns_dt5 = new List<TableColumn>();
 
 
             List<OptionItem> TicketClassOptions = new();
             List<OptionItem> PriorityOptions = new();
             List<OptionItem> DsdOptions = new();
             List<OptionItem> DepartmentOptions = new();
+            List<OptionItem> ServiceOptions = new();
 
 
             DataSet ddlDs = await requestDataLoad
@@ -195,6 +199,12 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 "deptName_A",
                 "DSDID");
 
+            ServiceOptions = ReadOptions(
+                ddlDs,
+                7,
+                "serviceName_A",
+                "serviceID");
+
             // الفرع والشعبة تُحمَّل حسب الاختيار السابق من شجرة الجهات [17]
             const string unitListUrl = "/crud/DDLFiltered?FK=parentDSDID&textcol=nodeName_A&ValueCol=DSDID&PageName=TicketAdmin&TableIndex=17";
 
@@ -246,6 +256,7 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                         if (permissionName == "DELETEQUALITYREVIEWRESULT") canDELETEQUALITYREVIEWRESULT = true;
                         if (permissionName == "DECIDE_ARBITRATION") canDECIDE_ARBITRATION = true;
                         if (permissionName == "CANCEL_ARBITRATION") canCANCEL_ARBITRATION = true;
+                        if (permissionName == "MANAGESLAPOLICIES") canMANAGESLAPOLICIES = true;
                     }
 
                     // ===================== [1] الخدمات =====================
@@ -395,6 +406,35 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                             dict["p10"] = Get("requiresQualityReview");
 
                             rowsList.Add(dict);
+                        }
+                    }
+
+                    // ===================== [5] سياسات SLA =====================
+                    if (dt5 != null && dt5.Columns.Count > 0)
+                    {
+                        dynamicColumns_dt5.Add(new TableColumn { Field = "serviceName_A", Label = "الخدمة", Type = "text", Sortable = true });
+                        dynamicColumns_dt5.Add(new TableColumn { Field = "priorityName_A", Label = "الأولوية", Type = "text", Sortable = true });
+                        dynamicColumns_dt5.Add(new TableColumn { Field = "targetHours", Label = "مدة الإنجاز المستهدفة (ساعة)", Type = "number", Sortable = true });
+
+                        foreach (DataRow r in dt5.Rows)
+                        {
+                            var dict = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+                            foreach (DataColumn c in dt5.Columns)
+                            {
+                                var val = r[c];
+                                dict[c.ColumnName] = val == DBNull.Value ? null : val;
+                            }
+
+                            // المدة محفوظة بالدقائق وتُعرض وتُدخل بالساعات
+                            object? Get(string key) => dict.TryGetValue(key, out var v) ? v : null;
+                            dict["targetHours"] = Get("operationalCompletionTargetMinutes") is { } minutes
+                                ? Math.Round(Convert.ToDecimal(minutes) / 60m, 2)
+                                : null;
+                            dict["p01"] = Get("serviceID_FK");
+                            dict["p02"] = Get("priorityID_FK");
+                            dict["p03"] = Get("targetHours");
+
+                            rowsList_dt5.Add(dict);
                         }
                     }
 
@@ -2165,6 +2205,127 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
             bool canViewArbitrationInbox = canDECIDE_ARBITRATION || canCANCEL_ARBITRATION;
 
 
+            // =====================================================================
+            //                          [5] سياسات SLA
+            // =====================================================================
+
+            // Masters_CRUD MANAGESLAPOLICIES: p01 الخدمة، p02 الأولوية، p03 المدة بالساعات (إضافة أو تعديل)
+            var InsertSlaPolicyFields = new List<FieldConfig>
+            {
+                new FieldConfig { Name = "pageName_",          Type = "hidden", Value = PageName },
+                new FieldConfig { Name = "ActionType",         Type = "hidden", Value = "MANAGESLAPOLICIES" },
+                new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
+                new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
+                new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
+
+                new FieldConfig { Name = "p01", Label = "الخدمة", Type = "select", ColCss = "12", Required = true, Select2 = true, Options = ServiceOptions },
+                new FieldConfig { Name = "p02", Label = "الأولوية", Type = "select", ColCss = "6", Required = true, Options = PriorityOptions },
+                new FieldConfig { Name = "p03", Label = "مدة الإنجاز المستهدفة (ساعة)", Type = "text", ColCss = "6", Required = true, IsNumericOnly = true, MaxLength = 5,
+                    HelpText = "تُحسب على مدار الساعة، ولا تشمل وقت إيقاف التذكرة. تُطبَّق على التذاكر الجديدة." },
+            };
+
+            var UpdateSlaPolicyFields = new List<FieldConfig>
+            {
+                new FieldConfig { Name = "pageName_",          Type = "hidden", Value = PageName },
+                new FieldConfig { Name = "ActionType",         Type = "hidden", Value = "MANAGESLAPOLICIES" },
+                new FieldConfig { Name = "redirectUrl",     Type = "hidden", Value = currentUrl },
+                new FieldConfig { Name = "redirectAction",     Type = "hidden", Value = PageName },
+                new FieldConfig { Name = "redirectController", Type = "hidden", Value = ControllerName },
+                new FieldConfig { Name = "serviceSLAPolicyID", Type = "hidden" },
+                new FieldConfig { Name = "p01", Type = "hidden" },
+                new FieldConfig { Name = "p02", Type = "hidden" },
+
+                new FieldConfig { Name = "serviceName_A", Label = "الخدمة", Type = "text", ColCss = "12", Readonly = true },
+                new FieldConfig { Name = "priorityName_A", Label = "الأولوية", Type = "text", ColCss = "6", Readonly = true },
+                new FieldConfig { Name = "p03", Label = "مدة الإنجاز المستهدفة (ساعة)", Type = "text", ColCss = "6", Required = true, IsNumericOnly = true, MaxLength = 5,
+                    HelpText = "التذاكر المفتوحة تحتفظ بمدتها السابقة." },
+            };
+
+            var dsModel8 = new SmartTableDsModel
+            {
+                PageTitle = "إعدادات التذاكر",
+                Columns = dynamicColumns_dt5,
+                Rows = rowsList_dt5,
+                RowIdField = "serviceSLAPolicyID",
+                PageSize = 10,
+                PageSizes = new List<int> { 10, 25, 50, 200, },
+                QuickSearchFields = new List<string> { "serviceName_A", "priorityName_A" },
+                Searchable = true,
+                AllowExport = true,
+                ShowPageSizeSelector = true,
+                PanelTitle = "مدد الإنجاز (SLA)",
+                EnableCellCopy = true,
+                ShowColumnVisibility = true,
+
+                RenderMode = SmartTableRenderMode.Tab,
+                RenderAsToggle = false,
+                RenderAsSection = false,
+                RenderAsTab = true,
+                TabGroupKey = "ticket-admin",
+                TabKey = "sla-policies",
+                TabLabel = "مدد الإنجاز (SLA)",
+                TabIcon = "fa-solid fa-stopwatch",
+                TabDefaultActive = false,
+                ShowTabCount = false,
+                TabOrder = 9,
+
+                Toolbar = new TableToolbarConfig
+                {
+                    ShowRefresh = false,
+                    ShowColumns = true,
+                    ShowExportCsv = false,
+                    ShowExportExcel = false,
+
+                    ShowAdd = canMANAGESLAPOLICIES,
+                    ShowEdit = canMANAGESLAPOLICIES,
+                    ShowBulkDelete = false,
+
+                    Add = new TableAction
+                    {
+                        Label = "إضافة مدة إنجاز",
+                        Icon = "fa fa-plus",
+                        Color = "success",
+                        OpenModal = true,
+                        ModalTitle = "إضافة مدة إنجاز",
+                        OpenForm = new FormConfig
+                        {
+                            FormId = "SlaPolicyInsertForm",
+                            Title = "",
+                            Method = "post",
+                            ActionUrl = "/crud/insert",
+                            SubmitText = "حفظ",
+                            CancelText = "إلغاء",
+                            Fields = InsertSlaPolicyFields
+                        },
+                    },
+
+                    Edit = new TableAction
+                    {
+                        Label = "تعديل مدة الإنجاز",
+                        Icon = "fa-solid fa-pen",
+                        Color = "info",
+                        IsEdit = true,
+                        OpenModal = true,
+                        ModalTitle = "تعديل مدة الإنجاز",
+                        OnBeforeOpenJs = "sfRouteEditForm(table, act);",
+                        OpenForm = new FormConfig
+                        {
+                            FormId = "SlaPolicyEditForm",
+                            Title = "",
+                            Method = "post",
+                            ActionUrl = "/crud/update",
+                            SubmitText = "حفظ التعديلات",
+                            CancelText = "إلغاء",
+                            Fields = UpdateSlaPolicyFields
+                        },
+                        RequireSelection = true,
+                        MinSelection = 1,
+                        MaxSelection = 1,
+                    },
+                }
+            };
+
+
             var page = new SmartPageViewModel
             {
                 PageTitle = dsModel.PageTitle,
@@ -2195,7 +2356,8 @@ namespace SmartFoundation.Mvc.Controllers.Tickets
                 TableDS4 = dsModel4,
                 TableDS5 = dsModel5,
                 TableDS6 = dsModel6,
-                TableDS7 = canViewArbitrationInbox ? dsModel7 : null
+                TableDS7 = canViewArbitrationInbox ? dsModel7 : null,
+                TableDS8 = canMANAGESLAPOLICIES ? dsModel8 : null
             };
 
 

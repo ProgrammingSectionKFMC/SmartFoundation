@@ -447,6 +447,12 @@ namespace SmartFoundation.UI.ViewModels.SmartTable
         public string? Message { get; set; }
         public List<TableActionRule> DisableWhenAny { get; set; } = new();
         public List<TableActionRule> EnableWhenAny { get; set; } = new();
+
+        /// <summary>
+        /// Hides the action for a row that matches any of these rules (and blocks running it).
+        /// DisableWhenAny keeps the action visible and explains the reason when it is clicked.
+        /// </summary>
+        public List<TableActionRule> HideWhenAny { get; set; } = new();
         public string AppliesTo { get; set; } = "any";
     }
 }

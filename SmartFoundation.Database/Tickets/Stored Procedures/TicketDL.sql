@@ -95,12 +95,7 @@ CREATE   PROCEDURE [Tickets].[TicketDL]
                 FROM dbo.V_GetFullStructureForDSD f WHERE f.[DSDID] = t.[currentDSDID_FK]) AS [currentDSDName_A]
              , t.[currentQueueDistributorID_FK]
              , t.[assignedUserID_FK]
-             , LTRIM(RTRIM(
-                   ISNULL(aud.firstName_A, N'') + N' ' +
-                   ISNULL(aud.secondName_A, N'') + N' ' +
-                   ISNULL(aud.thirdName_A, N'') + N' ' +
-                   ISNULL(aud.lastName_A, N'')
-               )) AS [assignedUserName]
+             , ISNULL(asg.[assignedUserNames], N'') AS [assignedUserName]
              , t.[locationBuildingNo]
              , t.[locationUnitNo]
              , COALESCE(t.[locationArea_A], t.[locationArea]) AS [locationArea]
@@ -134,18 +129,8 @@ CREATE   PROCEDURE [Tickets].[TicketDL]
                AND ud.userActive = 1
              ORDER BY ud.entryDate DESC, ud.usersDetailsID DESC
          ) rud
-         -- Assigned user name (active details row only)
-         OUTER APPLY (
-             SELECT TOP 1
-                   CASE WHEN ud.firstName_A IS NULL OR ud.firstName_A NOT LIKE N'%[ء-ي]%' THEN ud.firstName_E ELSE ud.firstName_A END AS firstName_A
-                 , CASE WHEN ud.secondName_A IS NULL OR ud.secondName_A NOT LIKE N'%[ء-ي]%' THEN ud.secondName_E ELSE ud.secondName_A END AS secondName_A
-                 , CASE WHEN ud.thirdName_A IS NULL OR ud.thirdName_A NOT LIKE N'%[ء-ي]%' THEN ud.thirdName_E ELSE ud.thirdName_A END AS thirdName_A
-                 , CASE WHEN ud.lastName_A IS NULL OR ud.lastName_A NOT LIKE N'%[ء-ي]%' THEN ud.lastName_E ELSE ud.lastName_A END AS lastName_A
-             FROM dbo.UsersDetails ud
-             WHERE ud.usersID_FK = t.[assignedUserID_FK]
-               AND ud.userActive = 1
-             ORDER BY ud.entryDate DESC, ud.usersDetailsID DESC
-         ) aud
+         -- Names of all assignees
+         OUTER APPLY [Tickets].[ft_TicketAssigneeSummary](t.[ticketID]) asg
          -- تعديل 05: جلب اسم المستفيد من بيانات السكن عند البلاغات المقدمة بواسطة مستفيد.
          OUTER APPLY (
              SELECT TOP (1) r.[FullName_A] AS [ResidentName_A]
@@ -169,7 +154,9 @@ CREATE   PROCEDURE [Tickets].[TicketDL]
            AND (t.[ticketNo] = @filterTicketNo OR @filterTicketNo IS NULL)
            AND (t.[ticketStatusID_FK] = @filterStatusID OR @filterStatusID IS NULL)
            AND (t.[serviceID_FK] = @filterServiceID OR @filterServiceID IS NULL)
-           AND (t.[assignedUserID_FK] = @filterAssignedUserID OR @filterAssignedUserID IS NULL)
+           AND (@filterAssignedUserID IS NULL
+                OR EXISTS (SELECT 1 FROM [Tickets].[V_TicketAssignee] va
+                           WHERE va.[ticketID_FK] = t.[ticketID] AND va.[userID_FK] = @filterAssignedUserID))
            AND (t.[currentDSDID_FK] = @filterDSDID OR @filterDSDID IS NULL)
          ORDER BY t.[ticketID] DESC;
 
@@ -217,15 +204,7 @@ CREATE   PROCEDURE [Tickets].[TicketDL]
                END AS [ticketStatusName_A]
              , ts.[ticketStatusName_E]
              , ts.[ticketStatusCode]
-             , COALESCE(
-                 NULLIF(LTRIM(RTRIM(
-                     ISNULL(aud.firstName_A, N'') + N' ' +
-                     ISNULL(aud.secondName_A, N'') + N' ' +
-                     ISNULL(aud.thirdName_A, N'') + N' ' +
-                     ISNULL(aud.lastName_A, N'')
-                 )), N''),
-                 dsd.[dsdName_A]
-               ) AS [assignedUserName]
+             , COALESCE(asg.[assignedUserNames], dsd.[dsdName_A]) AS [assignedUserName]
              , sla.[elapsedMinutes]
              , t.[currentDSDID_FK]
              , t.[assignedUserID_FK]
@@ -247,18 +226,8 @@ CREATE   PROCEDURE [Tickets].[TicketDL]
                AND ud.userActive = 1
              ORDER BY ud.entryDate DESC, ud.usersDetailsID DESC
          ) rud
-         -- Assigned user name (active details row only)
-         OUTER APPLY (
-             SELECT TOP 1
-                   CASE WHEN ud.firstName_A IS NULL OR ud.firstName_A NOT LIKE N'%[ء-ي]%' THEN ud.firstName_E ELSE ud.firstName_A END AS firstName_A
-                 , CASE WHEN ud.secondName_A IS NULL OR ud.secondName_A NOT LIKE N'%[ء-ي]%' THEN ud.secondName_E ELSE ud.secondName_A END AS secondName_A
-                 , CASE WHEN ud.thirdName_A IS NULL OR ud.thirdName_A NOT LIKE N'%[ء-ي]%' THEN ud.thirdName_E ELSE ud.thirdName_A END AS thirdName_A
-                 , CASE WHEN ud.lastName_A IS NULL OR ud.lastName_A NOT LIKE N'%[ء-ي]%' THEN ud.lastName_E ELSE ud.lastName_A END AS lastName_A
-             FROM dbo.UsersDetails ud
-             WHERE ud.usersID_FK = t.[assignedUserID_FK]
-               AND ud.userActive = 1
-             ORDER BY ud.entryDate DESC, ud.usersDetailsID DESC
-         ) aud
+         -- Names of all assignees
+         OUTER APPLY [Tickets].[ft_TicketAssigneeSummary](t.[ticketID]) asg
          -- Requester resident name (for RESIDENT type tickets where requesterUserID_FK is NULL)
          OUTER APPLY (
              SELECT TOP 1 r.[FullName_A] AS [ResidentName_A]

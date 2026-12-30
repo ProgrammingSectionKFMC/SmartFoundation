@@ -72,6 +72,8 @@ BEGIN
     DECLARE @NotifUrl   NVARCHAR(500)  = NULL;
 
     DECLARE @NotifUserID        BIGINT = NULL;
+    -- مستخدمون إضافيون يصلهم نفس الإشعار بعد @NotifUserID
+    DECLARE @NotifMoreUsers     TABLE ([userID] BIGINT NOT NULL PRIMARY KEY);
     DECLARE @NotifDistributorID BIGINT = NULL;
     DECLARE @NotifRoleID        BIGINT = NULL;
     DECLARE @NotifDsdID         BIGINT = NULL;
@@ -4708,12 +4710,11 @@ END
         ----------------------------------------------------------------
         ELSE IF @pageName_ = 'TicketList'
         BEGIN
-            IF (
-                SELECT COUNT(*) FROM dbo.V_GetListUserPermission v
-                WHERE v.userID = @entrydata
-                  AND v.menuName_E = @pageName_
-                  AND v.permissionTypeName_E = @ActionType
-            ) <= 0
+            IF NOT EXISTS (
+                -- الدالة تفتح صلاحيات التذاكر الست إلى الإجراءات (Tickets.V_PermissionAction).
+                SELECT 1 FROM dbo.ft_UserPagePermissions(@entrydata, @pageName_) f
+                WHERE f.permissionTypeName_E = @ActionType
+            )
             BEGIN
                 SET @ok = 0;
                 SET @msg = N'عفوا لاتملك صلاحية لهذه العملية';
@@ -4721,6 +4722,14 @@ END
             END
 
             DELETE FROM @Result;
+
+            -- المسند إليهم قبل إعادة الإسناد، حتى لا يُشعَر إلا من أُضيف الآن.
+            DECLARE @tkOldAssignees TABLE ([userID] INT NOT NULL PRIMARY KEY);
+            IF @ActionType = 'REASSIGN_TICKET'
+                INSERT INTO @tkOldAssignees ([userID])
+                SELECT DISTINCT a.[userID_FK]
+                FROM [Tickets].[V_TicketAssignee] a
+                WHERE a.[ticketID_FK] = TRY_CAST(@parameter_01 AS BIGINT);
 
                         IF @ActionType = 'INSERT_TICKET'
                         BEGIN
@@ -4788,7 +4797,7 @@ END
                                 EXEC [Tickets].[TicketSP]
                                             @Action                         = @ActionType
                                         , @ticketID                       = @parameter_01
-                                        , @assignedUserID_FK              = @parameter_02
+                                        , @assignedUserIDs                = @parameter_02
                                         , @idaraID_FK                     = @idaraID
                                         , @entryData                      = @entrydata
                                         , @hostName                       = @hostName
@@ -4800,7 +4809,7 @@ END
                             EXEC [Tickets].[TicketSP]
                                     @Action                         = @ActionType
                                 , @ticketID                       = @parameter_01
-                                , @assignedUserID_FK              = @parameter_02
+                                , @assignedUserIDs                = @parameter_02
                                 , @currentDSDID_FK                = @parameter_03
                                 , @idaraID_FK                     = @idaraID
                                 , @entryData                      = @entrydata
@@ -4898,6 +4907,22 @@ END
                                         , @entryData                      = @entrydata
                                         , @hostName                       = @hostName
                                         , @performerUserID                = @entrydata;
+                            -- نتيجة المراجعة خطوة واحدة: تُسجَّل وتُعتمد في نفس المعاملة.
+                            -- من يملك التسجيل فقط (الصلاحيات القديمة) تبقى مراجعته بانتظار الاعتماد.
+                            IF EXISTS (SELECT 1 FROM @Result WHERE IsSuccessful = 1)
+                               AND EXISTS (SELECT 1 FROM dbo.ft_UserPagePermissions(@entrydata, @pageName_) f
+                                           WHERE f.permissionTypeName_E = N'FINALIZE_QUALITY_REVIEW')
+                            BEGIN
+                                DELETE FROM @Result;
+                                INSERT INTO @Result(IsSuccessful, Message_)
+                                EXEC [Tickets].[TicketSP]
+                                      @Action          = N'FINALIZE_QUALITY_REVIEW'
+                                    , @ticketID        = @parameter_01
+                                    , @idaraID_FK      = @idaraID
+                                    , @entryData       = @entrydata
+                                    , @hostName        = @hostName
+                                    , @performerUserID = @entrydata;
+                            END
                         END
                         ELSE IF @ActionType = 'FINALIZE_QUALITY_REVIEW'
                         BEGIN
@@ -4936,6 +4961,103 @@ END
                         END
 
             SELECT TOP 1 @ok = IsSuccessful, @msg = Message_ FROM @Result;
+
+            ----------------------------------------------------------------
+            -- إشعارات التذاكر: الإسناد، طلب التوضيح، الرد عليه، الحل.
+            -- تُرسل بعد الـ COMMIT من Finish، ولا يُشعَر المستخدم بإجراء نفّذه بنفسه.
+            ----------------------------------------------------------------
+            IF @ok = 1 AND @ActionType IN ('INSERT_TICKET', 'ASSIGN_TICKET', 'REASSIGN_TICKET',
+                                           'REQUEST_CLARIFICATION', 'RESPOND_CLARIFICATION', 'RESOLVE_TICKET')
+            BEGIN
+                DECLARE @tkNotifTicketID BIGINT = NULL;
+                DECLARE @tkNotifLabel    NVARCHAR(700) = NULL;
+                DECLARE @tkNotifUserID   INT = NULL;
+                DECLARE @tkNotifDsdID    INT = NULL;
+
+                IF @ActionType = 'INSERT_TICKET'
+                    -- TicketSP لا يُرجع معرف التذكرة. قفل Tickets.TicketNo.YearlySequence ما زال محجوزًا
+                    -- في هذه المعاملة، فآخر تذكرة هي التي أُنشئت الآن.
+                    SELECT TOP 1 @tkNotifTicketID = t.[ticketID]
+                    FROM [Tickets].[Ticket] t
+                    ORDER BY t.[ticketID] DESC;
+                ELSE IF @ActionType = 'RESPOND_CLARIFICATION'
+                    SELECT @tkNotifTicketID = cr.[ticketID_FK]
+                         , @tkNotifUserID = cr.[requestedByUserID]
+                    FROM [Tickets].[ClarificationRequest] cr
+                    WHERE cr.[clarificationRequestID] = TRY_CAST(@parameter_01 AS BIGINT);
+                ELSE
+                    SET @tkNotifTicketID = TRY_CAST(@parameter_01 AS BIGINT);
+
+                SELECT @tkNotifLabel = t.[ticketNo] + N' - ' + COALESCE(t.[title_A], t.[title])
+                     , @tkNotifUserID = CASE
+                           -- بلاغ الساكن ليس له مستخدم، فيُشعَر الموظف الذي سجّله.
+                           WHEN @ActionType = 'RESOLVE_TICKET'
+                               THEN COALESCE(t.[requesterUserID_FK], c.[createdByUserID])
+                           ELSE @tkNotifUserID END
+                FROM [Tickets].[Ticket] t
+                OUTER APPLY (
+                    SELECT TOP 1 COALESCE(h.[performerUserID], TRY_CAST(h.[entryData] AS INT)) AS [createdByUserID]
+                    FROM [Tickets].[TicketHistory] h
+                    WHERE h.[ticketID_FK] = t.[ticketID] AND h.[actionTypeCode] = N'CREATED'
+                    ORDER BY h.[ticketHistoryID]
+                ) c
+                WHERE t.[ticketID] = @tkNotifTicketID;
+
+                IF @ActionType = 'REQUEST_CLARIFICATION'
+                    -- الموظف المحدد إن وُجد، وإلا موظفو الجهة المطلوب منها التوضيح (القيم <= 0 تعني "غير محدد").
+                    SELECT TOP 1
+                          @tkNotifUserID = CASE WHEN cr.[requestedFromUserID] > 0 THEN cr.[requestedFromUserID] END
+                        , @tkNotifDsdID  = CASE WHEN cr.[requestedFromUserID] > 0 THEN NULL
+                                                WHEN cr.[requestedFromDSDID_FK] > 0 THEN cr.[requestedFromDSDID_FK] END
+                    FROM [Tickets].[ClarificationRequest] cr
+                    WHERE cr.[ticketID_FK] = @tkNotifTicketID
+                    ORDER BY cr.[clarificationRequestID] DESC;
+
+                IF @tkNotifUserID = @entrydata
+                    SET @tkNotifUserID = NULL;
+
+                -- الإسناد: إشعار لكل موظف جديد على التذكرة. الأول هنا والبقية في @NotifMoreUsers.
+                IF @ActionType IN ('INSERT_TICKET', 'ASSIGN_TICKET', 'REASSIGN_TICKET')
+                BEGIN
+                    INSERT INTO @NotifMoreUsers ([userID])
+                    SELECT DISTINCT a.[userID_FK]
+                    FROM [Tickets].[V_TicketAssignee] a
+                    WHERE a.[ticketID_FK] = @tkNotifTicketID
+                      AND a.[userID_FK] <> @entrydata
+                      AND NOT EXISTS (SELECT 1 FROM @tkOldAssignees o WHERE o.[userID] = a.[userID_FK]);
+
+                    SELECT @tkNotifUserID = MIN([userID]) FROM @NotifMoreUsers;
+                    DELETE FROM @NotifMoreUsers WHERE [userID] = @tkNotifUserID;
+                END
+
+                IF @tkNotifLabel IS NOT NULL AND (@tkNotifUserID IS NOT NULL OR @tkNotifDsdID IS NOT NULL)
+                BEGIN
+                    SET @SendNotif  = 1;
+                    SET @NotifTitle = CASE @ActionType
+                        WHEN 'REQUEST_CLARIFICATION' THEN N'طلب توضيح على تذكرة ❓'
+                        WHEN 'RESPOND_CLARIFICATION' THEN N'تم الرد على طلب التوضيح 💬'
+                        WHEN 'RESOLVE_TICKET'        THEN N'تم حل التذكرة ✔'
+                        ELSE N'تذكرة جديدة مسندة إليك 🎫' END;
+                    SET @NotifBody  = CASE @ActionType
+                        WHEN 'REQUEST_CLARIFICATION' THEN N'مطلوب توضيح على التذكرة '
+                        WHEN 'RESPOND_CLARIFICATION' THEN N'وصل رد على طلب التوضيح للتذكرة '
+                        WHEN 'RESOLVE_TICKET'        THEN N'تم حل التذكرة '
+                        ELSE N'أُسندت إليك التذكرة ' END + @tkNotifLabel + N' اضغط هنا للاطلاع عليها';
+                    SET @NotifUrl   = N'/Ticket/TicketList?ticket=' + CAST(@tkNotifTicketID AS NVARCHAR(20));
+
+                    SET @NotifUserID                 = @tkNotifUserID;
+                    SET @NotifDistributorID          = NULL;
+                    SET @NotifRoleID                 = NULL;
+                    SET @NotifDsdID                  = @tkNotifDsdID;
+                    SET @NotifPermissionTypeID       = NULL;
+                    SET @NotifPermissionTypeIDs      = NULL;
+                    SET @NotifIdaraID                = NULL;
+                    SET @NotifMenuID                 = NULL;
+                    SET @NotifStartDate              = NULL;
+                    SET @NotifEndDate                = NULL;
+                END
+            END
+
             GOTO Finish;
         END
 
@@ -4947,12 +5069,11 @@ END
                 ----------------------------------------------------------------
                 ELSE IF @pageName_ = 'TicketAdmin'
                 BEGIN
-                        IF (
-                                SELECT COUNT(*) FROM dbo.V_GetListUserPermission v
-                                WHERE v.userID = @entrydata
-                                    AND v.menuName_E = @pageName_
-                                    AND v.permissionTypeName_E = @ActionType
-                        ) <= 0
+                        IF NOT EXISTS (
+                                -- الدالة تفتح صلاحيات التذاكر الست إلى الإجراءات (Tickets.V_PermissionAction).
+                                SELECT 1 FROM dbo.ft_UserPagePermissions(@entrydata, @pageName_) f
+                                WHERE f.permissionTypeName_E = @ActionType
+                        )
                         BEGIN
                                 SET @ok = 0;
                                 SET @msg = N'عفوا لاتملك صلاحية لهذه العملية';
@@ -5045,6 +5166,28 @@ END
                                                 , @entryData             = @entrydata
                                                 , @hostName              = @hostName;
                                 END
+                        END
+                        ELSE IF @ActionType = 'MANAGESLAPOLICIES'
+                        BEGIN
+                                -- Add or edit one policy: p01 service, p02 priority, p03 resolution target in hours.
+                                DECLARE @SlaTargetMinutes INT = ROUND(TRY_CAST(NULLIF(LTRIM(RTRIM(@parameter_03)), N'') AS DECIMAL(9, 2)) * 60, 0);
+
+                                IF @SlaTargetMinutes IS NULL OR @SlaTargetMinutes <= 0
+                                BEGIN
+                                        SET @ok = 0;
+                                        SET @msg = N'مدة الإنجاز يجب أن تكون عدد ساعات أكبر من صفر';
+                                        GOTO Finish;
+                                END
+
+                                INSERT INTO @Result(IsSuccessful, Message_)
+                                EXEC [Tickets].[ServiceSP]
+                                          @Action                             = N'UPSERT_SLA_POLICY'
+                                        , @idaraID_FK                         = @idaraID
+                                        , @serviceID                          = @parameter_01
+                                        , @priorityID_FK                      = @parameter_02
+                                        , @operationalCompletionTargetMinutes = @SlaTargetMinutes
+                                        , @entryData                          = @entrydata
+                                        , @hostName                           = @hostName;
                         END
                         ELSE IF @ActionType IN (
                                   'INSERTTICKETCLASS', 'UPDATETICKETCLASS', 'DELETETICKETCLASS'
@@ -6762,22 +6905,29 @@ Finish:
         IF @SendNotif = 1
         BEGIN
             BEGIN TRY
-                EXEC dbo.Notifications_Create
-                      @Title             = @NotifTitle
-                    , @Body              = @NotifBody
-                    , @Url               = @NotifUrl
-                    , @StartDate         = @NotifStartDate
-                    , @EndDate           = @NotifEndDate
-                    , @UserID            = @NotifUserID
-                    , @DistributorID     = @NotifDistributorID
-                    , @RoleID            = @NotifRoleID
-                    , @DsdID             = @NotifDsdID
-                    , @PermissionTypeID  = @NotifPermissionTypeID
-                    , @PermissionTypeIDs = @NotifPermissionTypeIDs
-                    , @IdaraID           = @NotifIdaraID
-                    , @MenuID            = @NotifMenuID
-                    , @entryData         = @entrydata
-                    , @hostName          = @hostName;
+                WHILE 1 = 1
+                BEGIN
+                    EXEC dbo.Notifications_Create
+                          @Title             = @NotifTitle
+                        , @Body              = @NotifBody
+                        , @Url               = @NotifUrl
+                        , @StartDate         = @NotifStartDate
+                        , @EndDate           = @NotifEndDate
+                        , @UserID            = @NotifUserID
+                        , @DistributorID     = @NotifDistributorID
+                        , @RoleID            = @NotifRoleID
+                        , @DsdID             = @NotifDsdID
+                        , @PermissionTypeID  = @NotifPermissionTypeID
+                        , @PermissionTypeIDs = @NotifPermissionTypeIDs
+                        , @IdaraID           = @NotifIdaraID
+                        , @MenuID            = @NotifMenuID
+                        , @entryData         = @entrydata
+                        , @hostName          = @hostName;
+
+                    SET @NotifUserID = (SELECT MIN([userID]) FROM @NotifMoreUsers);
+                    IF @NotifUserID IS NULL BREAK;
+                    DELETE FROM @NotifMoreUsers WHERE [userID] = @NotifUserID;
+                END
             END TRY
             BEGIN CATCH
             --    SELECT 0 AS IsSuccessful, ISNULL(@msg, N'فشل تنفيذ الاشعار') AS Message_;

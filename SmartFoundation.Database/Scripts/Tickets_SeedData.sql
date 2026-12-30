@@ -701,6 +701,7 @@ FROM (VALUES
     (N'TKT-TADM', N'INSERTSERVICE', 1, 3),
     (N'TKT-TADM', N'UPDATESERVICE', 1, 3),
     (N'TKT-TADM', N'DELETESERVICE', 1, 3),
+    (N'TKT-TADM', N'MANAGESLAPOLICIES', 1, 3),
     (N'TKT-TADM', N'DECIDE_ARBITRATION', 1, 3),
     (N'TKT-TADM', N'CANCEL_ARBITRATION', 1, 3)
 ) AS s (distributorCode, permissionTypeName_E, active, authLvl)

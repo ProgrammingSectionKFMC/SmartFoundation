@@ -10,10 +10,20 @@ AS
 RETURN
 (
     SELECT DISTINCT
-        v.permissionTypeName_E
+        x.permissionTypeName_E
     FROM  dbo.V_GetListUserPermission AS v
     INNER JOIN  dbo.Permission AS p
         ON v.permissionID = p.permissionID
+    -- صلاحيات التذاكر الست تُفتح إلى الإجراءات التابعة لها. بقية الصفحات لا تتأثر.
+    CROSS APPLY
+    (
+        SELECT v.permissionTypeName_E
+        UNION ALL
+        SELECT pa.actionName
+        FROM Tickets.V_PermissionAction AS pa
+        WHERE pa.menuName_E = v.menuName_E
+          AND pa.groupName = v.permissionTypeName_E
+    ) AS x
     WHERE
         (
             (p.UsersID_FK = @UsersID)

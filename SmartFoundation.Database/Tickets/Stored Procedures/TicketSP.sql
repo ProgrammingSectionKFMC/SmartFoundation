@@ -55,6 +55,8 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
      , @clarificationReasonID_FK     INT             = NULL
      , @requestedFromUserID          INT             = NULL
      , @requestedFromDSDID_FK        INT             = NULL
+     -- معرفات الموظفين مفصولة بفاصلة لإسناد التذكرة لأكثر من موظف (ASSIGN_TICKET / REASSIGN_TICKET).
+     , @assignedUserIDs             NVARCHAR(4000)  = NULL
  )
  AS
  BEGIN
@@ -102,7 +104,7 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                  THROW 50001, N'التذكرة غير موجودة أو لا تتبع الإدارة المحددة', 1;
          END
 
-         -- تعديل 03: إجراءات تنفيذ العمل مقصورة على الموظف المسند إليه التذكرة.
+         -- تعديل 03: إجراءات تنفيذ العمل مقصورة على الموظفين المسندة إليهم التذكرة، ولأي واحد منهم تنفيذها.
          -- الصلاحية تحدد من يملك الإجراء عمومًا، وهذا الفحص يحدد على أي تذكرة.
          -- إجراءات الإشراف (توجيه، إسناد، إعادة إسناد، رفض، إغلاق، إعادة فتح، أولوية) لها فحص النطاق أدناه.
          IF @ticketID IS NOT NULL
@@ -116,7 +118,8 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
              IF @ownerAssignedUserID IS NULL
                  THROW 50001, N'التذكرة غير مسندة لأي موظف، يجب إسنادها أولًا', 1;
 
-             IF @performerUserID IS NULL OR @performerUserID <> @ownerAssignedUserID
+             IF NOT EXISTS (SELECT 1 FROM [Tickets].[V_TicketAssignee]
+                            WHERE [ticketID_FK] = @ticketID AND [userID_FK] = @performerUserID)
                  THROW 50001, N'هذا الإجراء متاح فقط للموظف المسند إليه التذكرة', 1;
          END
 
@@ -149,6 +152,64 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                       )
                 )
                  THROW 50001, N'لا يمكنك تنفيذ هذا الإجراء على تذكرة لا تتبع جهتك', 1;
+         END
+
+         -- تعديل 14: علاقة المستخدم بالتذكرة في الإجراءات التي كانت تكتفي بالصلاحية والإدارة.
+         -- الرد على التوضيح يُفحص داخل إجرائه لأنه يعتمد على معرف الطلب.
+         IF @Action IN (N'REQUEST_CLARIFICATION', N'RAISE_ARBITRATION', N'CREATE_CHILD_TICKET',
+                        N'SUBMIT_QUALITY_REVIEW', N'FINALIZE_QUALITY_REVIEW', N'UPLOAD_ATTACHMENT')
+         BEGIN
+             DECLARE @relTicketID BIGINT = CASE WHEN @Action = N'CREATE_CHILD_TICKET' THEN @parentTicketID_FK ELSE @ticketID END;
+             DECLARE @relIsAssignee BIT = 0, @relIsInUnit BIT = 0, @relIsRequester BIT = 0, @relIsExecutor BIT = 0, @relIsAsked BIT = 0;
+             SELECT @relIsAssignee = r.[isAssignee], @relIsInUnit = r.[isInUnit], @relIsRequester = r.[isRequester]
+                  , @relIsExecutor = r.[isExecutor], @relIsAsked = r.[isAskedForClarification]
+             FROM [Tickets].[ft_UserTicketRelation](@relTicketID, @performerUserID) r;
+
+             IF @relTicketID IS NOT NULL AND @Action IN (N'RAISE_ARBITRATION', N'CREATE_CHILD_TICKET') AND @relIsAssignee = 0
+                 THROW 50001, N'هذا الإجراء متاح فقط للموظف المسند إليه التذكرة', 1;
+
+             -- طلب التوضيح: المسند إليه، أو مشرف الجهة (من يملك الإسناد).
+             IF @relTicketID IS NOT NULL AND @Action = N'REQUEST_CLARIFICATION' AND @relIsAssignee = 0
+                AND NOT (@relIsInUnit = 1
+                         AND EXISTS (SELECT 1 FROM dbo.[ft_UserPagePermissions](@performerUserID, N'TicketList') f
+                                     WHERE f.[permissionTypeName_E] = N'ASSIGN_TICKET'))
+                 THROW 50001, N'طلب التوضيح متاح للموظف المسند إليه التذكرة أو مشرف جهتها', 1;
+
+             IF @Action IN (N'SUBMIT_QUALITY_REVIEW', N'FINALIZE_QUALITY_REVIEW') AND (@relIsAssignee = 1 OR @relIsExecutor = 1)
+                 THROW 50001, N'لا يمكنك مراجعة جودة تذكرة نفّذتها أو مسندة إليك', 1;
+
+             IF @relTicketID IS NOT NULL AND @Action = N'UPLOAD_ATTACHMENT'
+                AND @relIsAssignee = 0 AND @relIsInUnit = 0 AND @relIsRequester = 0 AND @relIsAsked = 0
+                 THROW 50001, N'لا يمكنك إضافة مرفق على تذكرة ليس لك علاقة بها', 1;
+         END
+
+         ----------------------------------------------------------------
+         -- الموظفون المختارون للإسناد وإعادة الإسناد. القائمة تحل محل الإسناد السابق كاملًا.
+         ----------------------------------------------------------------
+         DECLARE @assignees TABLE ([userID] INT NOT NULL PRIMARY KEY);
+         DECLARE @assigneeNote NVARCHAR(2000) = NULL;
+
+         IF @Action IN (N'ASSIGN_TICKET', N'REASSIGN_TICKET')
+         BEGIN
+             SET @assignedUserIDs = COALESCE(NULLIF(LTRIM(RTRIM(@assignedUserIDs)), N''), CAST(@assignedUserID_FK AS NVARCHAR(20)));
+
+             IF EXISTS (SELECT 1 FROM STRING_SPLIT(@assignedUserIDs, N',')
+                        WHERE LTRIM(RTRIM([value])) <> N'' AND TRY_CAST([value] AS INT) IS NULL)
+                 THROW 50001, N'قائمة الموظفين المختارين غير صحيحة', 1;
+
+             -- القيم <= 0 هي عنصر "الرجاء الاختيار" في القائمة.
+             INSERT INTO @assignees ([userID])
+             SELECT DISTINCT TRY_CAST([value] AS INT)
+             FROM STRING_SPLIT(@assignedUserIDs, N',')
+             WHERE TRY_CAST([value] AS INT) > 0;
+
+             -- يبقى الموظف الأول الحالي إذا كان ضمن المختارين، وإلا أول المختارين.
+             SET @assignedUserID_FK = COALESCE(
+                 (SELECT t.[assignedUserID_FK] FROM [Tickets].[Ticket] t
+                  INNER JOIN @assignees a ON a.[userID] = t.[assignedUserID_FK]
+                  WHERE t.[ticketID] = @ticketID),
+                 (SELECT TOP 1 a.[userID] FROM @assignees a
+                  ORDER BY CHARINDEX(N',' + CAST(a.[userID] AS NVARCHAR(20)) + N',', N',' + REPLACE(@assignedUserIDs, N' ', N'') + N',')));
          END
 
          ----------------------------------------------------------------
@@ -603,12 +664,13 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
            IF @asCurrentQueueDistributorID IS NULL AND @asCurrentDSDID IS NULL
            BEGIN ;THROW 50001, N'لا يمكن إسناد التذكرة بدون مسار توزيع أو هيكل تنظيمي حالي', 1; END
 
-           IF NOT EXISTS (
+           IF EXISTS (
+             SELECT 1 FROM @assignees a WHERE NOT EXISTS (
              SELECT 1
              FROM dbo.[UserDistributor] ud
              INNER JOIN dbo.[Distributor] d
                ON d.[distributorID] = ud.[distributorID_FK]
-             WHERE ud.[userID_FK] = @assignedUserID_FK
+             WHERE ud.[userID_FK] = a.[userID]
                AND ISNULL(ud.[UDActive], 1) = 1
                AND (ud.[UDStartDate] IS NULL OR CAST(ud.[UDStartDate] AS date) <= CAST(GETDATE() AS date))
                AND (ud.[UDEndDate] IS NULL OR CAST(ud.[UDEndDate] AS date) >= CAST(GETDATE() AS date))
@@ -617,8 +679,8 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                  (@asCurrentQueueDistributorID IS NOT NULL AND ud.[distributorID_FK] = @asCurrentQueueDistributorID)
                 OR (@asCurrentDSDID IS NOT NULL AND d.[DSDID_FK] IN (SELECT ul.[DSDID] FROM [Tickets].[ft_UnitLine](@asCurrentDSDID) ul))
                )
-           )
-           BEGIN ;THROW 50001, N'المستخدم المحدد غير مؤهل لاستلام التذكرة في المسار الحالي', 1; END
+           ))
+           BEGIN ;THROW 50001, N'أحد الموظفين المختارين غير مؤهل لاستلام التذكرة في المسار الحالي', 1; END
 
              DECLARE @statusAssignedID INT;
              SELECT @statusAssignedID = [ticketStatusID] FROM [Tickets].[TicketStatus]
@@ -634,6 +696,23 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                , [hostName]  = @hostName
              WHERE [ticketID] = @ticketID;
 
+             UPDATE c
+             SET [ticketCoAssigneeActive] = 0, [entryData] = @entryData, [hostName] = @hostName
+             FROM [Tickets].[TicketCoAssignee] c
+             WHERE c.[ticketID_FK] = @ticketID AND c.[ticketCoAssigneeActive] = 1
+               AND (c.[userID_FK] = @assignedUserID_FK
+                    OR NOT EXISTS (SELECT 1 FROM @assignees a WHERE a.[userID] = c.[userID_FK]));
+
+             INSERT INTO [Tickets].[TicketCoAssignee] ([ticketID_FK], [idaraID_FK], [userID_FK], [entryData], [hostName])
+             SELECT @ticketID, @idaraID_FK, a.[userID], @entryData, @hostName
+             FROM @assignees a
+             WHERE a.[userID] <> @assignedUserID_FK
+               AND NOT EXISTS (SELECT 1 FROM [Tickets].[TicketCoAssignee] c
+                               WHERE c.[ticketID_FK] = @ticketID AND c.[userID_FK] = a.[userID] AND c.[ticketCoAssigneeActive] = 1);
+
+             SELECT @assigneeNote = LEFT(N'تم إسناد التذكرة إلى: ' + s.[assignedUserNames], 2000)
+             FROM [Tickets].[ft_TicketAssigneeSummary](@ticketID) s;
+
              INSERT INTO [Tickets].[TicketHistory]
              ( [ticketID_FK], [idaraID_FK], [actionTypeCode], [oldStatusID_FK], [newStatusID_FK]
              , [oldDSDID_FK], [newDSDID_FK], [oldAssignedUserID], [newAssignedUserID]
@@ -641,10 +720,10 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
              VALUES
              ( @ticketID, @idaraID_FK, N'ASSIGNED', @asOldStatus, @statusAssignedID
              , NULL, NULL, @asOldAssigned, @assignedUserID_FK
-             , @performerUserID, ISNULL(@notes, N'تم إسناد التذكرة'), COALESCE(@notes_A, ISNULL(@notes, N'تم إسناد التذكرة')), @entryData, @hostName );
+             , @performerUserID, COALESCE(@notes, @assigneeNote), COALESCE(@notes_A, @notes, @assigneeNote), @entryData, @hostName );
 
              SET @Note = N'{"ticketID":"' + CAST(@ticketID AS NVARCHAR(20))
-                 + N'","assignedUserID":"' + CAST(@assignedUserID_FK AS NVARCHAR(20)) + N'"}';
+                 + N'","assignedUserID":"' + CAST(@assignedUserID_FK AS NVARCHAR(20)) + N'","assignedUserIDs":"' + @assignedUserIDs + N'"}';
              INSERT INTO dbo.AuditLog (TableName, ActionType, RecordID, PerformedBy, Notes)
              VALUES (N'[Tickets].[Ticket]', N'ASSIGN_TICKET', @ticketID, @entryData, @Note);
 
@@ -677,12 +756,13 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
            IF @raCurrentQueueDistributorID IS NULL AND @raTargetDSDID IS NULL
            BEGIN ;THROW 50001, N'لا يمكن إعادة إسناد التذكرة بدون مسار توزيع أو هيكل تنظيمي حالي', 1; END
 
-           IF NOT EXISTS (
+           IF EXISTS (
+             SELECT 1 FROM @assignees a WHERE NOT EXISTS (
              SELECT 1
              FROM dbo.[UserDistributor] ud
              INNER JOIN dbo.[Distributor] d
                ON d.[distributorID] = ud.[distributorID_FK]
-             WHERE ud.[userID_FK] = @assignedUserID_FK
+             WHERE ud.[userID_FK] = a.[userID]
                AND ISNULL(ud.[UDActive], 1) = 1
                AND (ud.[UDStartDate] IS NULL OR CAST(ud.[UDStartDate] AS date) <= CAST(GETDATE() AS date))
                AND (ud.[UDEndDate] IS NULL OR CAST(ud.[UDEndDate] AS date) >= CAST(GETDATE() AS date))
@@ -697,8 +777,8 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                  )
                 )
                )
-           )
-           BEGIN ;THROW 50001, N'المستخدم المحدد غير مؤهل لاستلام التذكرة في المسار المستهدف', 1; END
+           ))
+           BEGIN ;THROW 50001, N'أحد الموظفين المختارين غير مؤهل لاستلام التذكرة في المسار المستهدف', 1; END
 
              UPDATE [Tickets].[Ticket]
              SET [assignedUserID_FK] = @assignedUserID_FK
@@ -707,6 +787,23 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                , [hostName]  = @hostName
              WHERE [ticketID] = @ticketID;
 
+             UPDATE c
+             SET [ticketCoAssigneeActive] = 0, [entryData] = @entryData, [hostName] = @hostName
+             FROM [Tickets].[TicketCoAssignee] c
+             WHERE c.[ticketID_FK] = @ticketID AND c.[ticketCoAssigneeActive] = 1
+               AND (c.[userID_FK] = @assignedUserID_FK
+                    OR NOT EXISTS (SELECT 1 FROM @assignees a WHERE a.[userID] = c.[userID_FK]));
+
+             INSERT INTO [Tickets].[TicketCoAssignee] ([ticketID_FK], [idaraID_FK], [userID_FK], [entryData], [hostName])
+             SELECT @ticketID, @idaraID_FK, a.[userID], @entryData, @hostName
+             FROM @assignees a
+             WHERE a.[userID] <> @assignedUserID_FK
+               AND NOT EXISTS (SELECT 1 FROM [Tickets].[TicketCoAssignee] c
+                               WHERE c.[ticketID_FK] = @ticketID AND c.[userID_FK] = a.[userID] AND c.[ticketCoAssigneeActive] = 1);
+
+             SELECT @assigneeNote = LEFT(N'تمت إعادة إسناد التذكرة إلى: ' + s.[assignedUserNames], 2000)
+             FROM [Tickets].[ft_TicketAssigneeSummary](@ticketID) s;
+
              INSERT INTO [Tickets].[TicketHistory]
              ( [ticketID_FK], [idaraID_FK], [actionTypeCode], [oldStatusID_FK], [newStatusID_FK]
              , [oldDSDID_FK], [newDSDID_FK], [oldAssignedUserID], [newAssignedUserID]
@@ -714,10 +811,10 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
              VALUES
              ( @ticketID, @idaraID_FK, N'REASSIGNED', @raOldStatus, @raOldStatus
              , @raOldDSD, ISNULL(@currentDSDID_FK, @raOldDSD), @raOldAssigned, @assignedUserID_FK
-             , @performerUserID, ISNULL(@notes, N'تمت إعادة إسناد التذكرة'), COALESCE(@notes_A, ISNULL(@notes, N'تمت إعادة إسناد التذكرة')), @entryData, @hostName );
+             , @performerUserID, COALESCE(@notes, @assigneeNote), COALESCE(@notes_A, @notes, @assigneeNote), @entryData, @hostName );
 
              SET @Note = N'{"ticketID":"' + CAST(@ticketID AS NVARCHAR(20))
-                 + N'","newAssignedUserID":"' + CAST(@assignedUserID_FK AS NVARCHAR(20)) + N'"}';
+                 + N'","newAssignedUserID":"' + CAST(@assignedUserID_FK AS NVARCHAR(20)) + N'","assignedUserIDs":"' + @assignedUserIDs + N'"}';
              INSERT INTO dbo.AuditLog (TableName, ActionType, RecordID, PerformedBy, Notes)
              VALUES (N'[Tickets].[Ticket]', N'REASSIGN_TICKET', @ticketID, @entryData, @Note);
 
@@ -1221,6 +1318,9 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
 
              SET @ParentTicketToUpdate = NULL;
              SET @RemainingOpenChildren = 0;
+             SET @ParentCurrentStatus = NULL;
+             SET @PausedStatusID = NULL;
+             SET @ResumeStatusID = NULL;
 
              SELECT @ParentTicketToUpdate = [parentTicketID_FK]
              FROM [Tickets].[Ticket]
@@ -1255,6 +1355,46 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                      WHERE [ticketID_FK] = @ParentTicketToUpdate
                        AND [relatedChildTicketID_FK] IS NOT NULL
                        AND [pauseEnd] IS NULL;
+
+                     SELECT @ParentCurrentStatus = [ticketStatusID_FK]
+                     FROM [Tickets].[Ticket]
+                     WHERE [ticketID] = @ParentTicketToUpdate;
+
+                     SELECT @PausedStatusID = [ticketStatusID]
+                     FROM [Tickets].[TicketStatus]
+                     WHERE [ticketStatusCode] = N'PAUSED'
+                       AND [ticketStatusActive] = 1;
+
+                     IF @ParentCurrentStatus = @PausedStatusID
+                        AND NOT EXISTS (
+                             SELECT 1
+                             FROM [Tickets].[TicketPauseSession]
+                             WHERE [ticketID_FK] = @ParentTicketToUpdate
+                               AND [pauseEnd] IS NULL
+                               AND [ticketPauseSessionActive] = 1
+                        )
+                     BEGIN
+                         SELECT TOP 1 @ResumeStatusID = [oldStatusID_FK]
+                         FROM [Tickets].[TicketHistory]
+                         WHERE [ticketID_FK] = @ParentTicketToUpdate
+                           AND [actionTypeCode] = N'PAUSED'
+                         ORDER BY [ticketHistoryID] DESC;
+
+                         UPDATE [Tickets].[Ticket]
+                         SET [ticketStatusID_FK] = ISNULL(@ResumeStatusID, @ParentCurrentStatus)
+                           , [entryData] = @entryData
+                           , [hostName]  = @hostName
+                         WHERE [ticketID] = @ParentTicketToUpdate;
+
+                         INSERT INTO [Tickets].[TicketHistory]
+                         ( [ticketID_FK], [idaraID_FK], [actionTypeCode], [oldStatusID_FK], [newStatusID_FK]
+                         , [oldDSDID_FK], [newDSDID_FK], [oldAssignedUserID], [newAssignedUserID]
+                         , [performerUserID], [notes], [notes_A], [entryData], [hostName] )
+                         VALUES
+                         ( @ParentTicketToUpdate, @idaraID_FK, N'RESUMED', @ParentCurrentStatus, ISNULL(@ResumeStatusID, @ParentCurrentStatus)
+                         , NULL, NULL, NULL, NULL
+                         , @performerUserID, N'تم استئناف التذكرة الأصلية تلقائياً بعد اكتمال التذاكر الفرعية', N'تم استئناف التذكرة الأصلية تلقائياً بعد اكتمال التذاكر الفرعية', @entryData, @hostName );
+                     END
                  END
              END
 
@@ -1300,6 +1440,15 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                , [entryData] = @entryData
                , [hostName]  = @hostName
              WHERE [ticketID] = @ticketID;
+
+             -- المراجعة المعلقة تخص العمل السابق، فلا تُعتمد على العمل الجديد بعد إعادة الفتح.
+             UPDATE [Tickets].[QualityReview]
+             SET [qualityReviewActive] = 0
+               , [entryData] = @entryData
+               , [hostName]  = @hostName
+             WHERE [ticketID_FK] = @ticketID
+               AND ISNULL([finalized], 0) = 0
+               AND ISNULL([qualityReviewActive], 1) = 1;
 
              INSERT INTO [Tickets].[TicketHistory]
              ( [ticketID_FK], [idaraID_FK], [actionTypeCode], [oldStatusID_FK], [newStatusID_FK]
@@ -1516,6 +1665,9 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
              BEGIN ;THROW 50001, N'معرف التذكرة مطلوب', 1; END
              IF @clarificationReasonID_FK IS NULL
              BEGIN ;THROW 50001, N'سبب طلب التوضيح مطلوب', 1; END
+             -- القيم <= 0 هي عنصر "الرجاء الاختيار" في القائمة.
+             IF @requestedFromUserID <= 0 SET @requestedFromUserID = NULL;
+             IF @requestedFromDSDID_FK <= 0 SET @requestedFromDSDID_FK = NULL;
              IF @requestedFromUserID IS NULL AND @requestedFromDSDID_FK IS NULL
              BEGIN ;THROW 50001, N'يجب تحديد المستخدم أو الجهة المطلوب منها التوضيح', 1; END
              IF NULLIF(LTRIM(RTRIM(@notesToSave)), N'') IS NULL
@@ -1681,6 +1833,11 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
 
              IF @responseClarificationStatus <> N'OPEN'
              BEGIN ;THROW 50001, N'طلب التوضيح ليس في حالة OPEN', 1; END
+
+             -- تعديل 14: الرد للموظف أو الجهة المطلوب منها التوضيح.
+             IF NOT EXISTS (SELECT 1 FROM [Tickets].[ft_UserTicketRelation](@responseTicketID, @performerUserID) r
+                            WHERE r.[isAskedForClarification] = 1)
+             BEGIN ;THROW 50001, N'طلب التوضيح موجه لموظف أو جهة أخرى', 1; END
 
              SELECT @responseClarificationStatusID = [ticketStatusID]
              FROM [Tickets].[TicketStatus]
@@ -1960,6 +2117,13 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
              IF @qualityReviewResultID_FK IS NULL
              BEGIN ;THROW 50001, N'معرف نتيجة مراجعة الجودة مطلوب', 1; END
 
+             -- لا تُقبل إلا النتائج التي يعرف FINALIZE_QUALITY_REVIEW أثرها على التذكرة.
+             IF NOT EXISTS (SELECT 1 FROM [Tickets].[QualityReviewResult]
+                            WHERE [qualityReviewResultID] = @qualityReviewResultID_FK
+                              AND [qualityReviewResultActive] = 1
+                              AND [qualityReviewResultCode] IN (N'APPROVED', N'RETURN_CORRECTION', N'REJECTED', N'ESCALATED', N'QRR-005'))
+             BEGIN ;THROW 50001, N'نتيجة المراجعة المختارة غير مرتبطة بإجراء على التذكرة، اختر نتيجة أخرى', 1; END
+
              IF NOT EXISTS (SELECT 1 FROM [Tickets].[Ticket] WHERE [ticketID] = @ticketID AND [ticketActive] = 1)
              BEGIN ;THROW 50001, N'لم يتم العثور على تذكرة نشطة', 1; END
 
@@ -2007,7 +2171,7 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
              DECLARE @qrID BIGINT, @qrResultID INT, @qrReturnTo INT;
              SELECT TOP 1 @qrID = [qualityReviewID], @qrResultID = [qualityReviewResultID_FK], @qrReturnTo = [returnToUserID]
              FROM [Tickets].[QualityReview]
-             WHERE [ticketID_FK] = @ticketID AND [finalized] = 0 AND [qualityReviewActive] = 1
+             WHERE [ticketID_FK] = @ticketID AND ISNULL([finalized], 0) = 0 AND ISNULL([qualityReviewActive], 1) = 1
              ORDER BY [qualityReviewID] DESC;
 
              IF @qrID IS NULL
@@ -2016,6 +2180,10 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
              DECLARE @qrOldStatus INT;
              SELECT @qrOldStatus = [ticketStatusID_FK] FROM [Tickets].[Ticket]
              WHERE [ticketID] = @ticketID AND [ticketActive] = 1;
+
+             IF NOT EXISTS (SELECT 1 FROM [Tickets].[TicketStatus]
+                            WHERE [ticketStatusID] = @qrOldStatus AND [ticketStatusCode] = N'RESOLVED')
+             BEGIN ;THROW 50001, N'إنهاء مراجعة الجودة متاح فقط للتذاكر المحلولة', 1; END
 
              DECLARE @qrResultCode NVARCHAR(50);
              SELECT @qrResultCode = [qualityReviewResultCode] FROM [Tickets].[QualityReviewResult]
@@ -2145,8 +2313,10 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                      END
                  END
              END
-             ELSE IF @qrResultCode IN (N'RETURN_CORRECTION', N'REJECTED')
+             ELSE IF ISNULL(@qrResultCode, N'') <> N'ESCALATED'
              BEGIN
+                 -- إعادة للتصحيح، مرفوض، مقبول جزئياً (QRR-005)، وأي نتيجة قديمة غير معروفة:
+                 -- ترجع التذكرة للعمل بدل أن تبقى في RESOLVED بلا إجراء متاح.
                  DECLARE @qrInProgressID INT;
                  SELECT @qrInProgressID = [ticketStatusID] FROM [Tickets].[TicketStatus]
                  WHERE [ticketStatusCode] = N'IN_PROGRESS' AND [ticketStatusActive] = 1;
@@ -2158,6 +2328,11 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                    , [hostName]  = @hostName
                  WHERE [ticketID] = @ticketID;
 
+                 -- الإرجاع لموظف محدد يجعله المسند إليه الوحيد.
+                 UPDATE [Tickets].[TicketCoAssignee]
+                 SET [ticketCoAssigneeActive] = 0, [entryData] = @entryData, [hostName] = @hostName
+                 WHERE [ticketID_FK] = @ticketID AND [ticketCoAssigneeActive] = 1 AND @qrReturnTo IS NOT NULL;
+
                  INSERT INTO [Tickets].[TicketHistory]
                  ( [ticketID_FK], [idaraID_FK], [actionTypeCode], [oldStatusID_FK], [newStatusID_FK]
                  , [oldDSDID_FK], [newDSDID_FK], [oldAssignedUserID], [newAssignedUserID]
@@ -2167,7 +2342,7 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                  , NULL, NULL, NULL, @qrReturnTo
                  , @performerUserID, N'تم إرجاع مراجعة الجودة للتصحيح', COALESCE(@notes_A, N'تم إرجاع مراجعة الجودة للتصحيح'), @entryData, @hostName );
              END
-             ELSE IF @qrResultCode = N'ESCALATED'
+             ELSE
              BEGIN
                  DECLARE @qrArbID INT;
                  SELECT @qrArbID = [ticketStatusID] FROM [Tickets].[TicketStatus]
@@ -2359,6 +2534,10 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
                    , [hostName]  = @hostName
                  WHERE [ticketID] = @daTicketID;
 
+                 UPDATE [Tickets].[TicketCoAssignee]
+                 SET [ticketCoAssigneeActive] = 0, [entryData] = @entryData, [hostName] = @hostName
+                 WHERE [ticketID_FK] = @daTicketID AND [ticketCoAssigneeActive] = 1;
+
                  INSERT INTO [Tickets].[CatalogRoutingChangeLog]
                  ( [serviceID_FK], [idaraID_FK], [oldRoutingRuleID_FK], [newRoutingRuleID_FK]
                  , [changeReason], [sourceArbitrationCaseID_FK], [approvedByUserID]
@@ -2440,7 +2619,7 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
              DECLARE @caPrevStatus INT;
              SELECT TOP 1 @caPrevStatus = [oldStatusID_FK]
              FROM [Tickets].[TicketHistory]
-             WHERE [ticketID_FK] = @caTicketID AND [actionTypeCode] = N'ARBITRATION'
+             WHERE [ticketID_FK] = @caTicketID AND [actionTypeCode] IN (N'ARBITRATION', N'QUALITY_ESCALATED')
              ORDER BY [ticketHistoryID] DESC;
 
              UPDATE [Tickets].[Ticket]
@@ -2545,6 +2724,31 @@ CREATE   PROCEDURE [Tickets].[TicketSP]
          ELSE
          BEGIN
              ;THROW 50001, N'نوع الإجراء غير معروف في TicketSP', 1;
+         END
+
+         ----------------------------------------------------------------
+         -- SLA: مزامنة التذكرة المتأثرة ثم تذكرتها الأصلية (قد تتوقف أو تُستأنف معها).
+         ----------------------------------------------------------------
+         DECLARE @slaTicketID BIGINT = CASE
+             WHEN @Action IN (N'INSERT_TICKET', N'CREATE_CHILD_TICKET') THEN @NewID
+             WHEN @Action = N'RESPOND_CLARIFICATION' THEN @responseTicketID
+             WHEN @Action = N'DECIDE_ARBITRATION' THEN @daTicketID
+             WHEN @Action = N'CANCEL_ARBITRATION' THEN @caTicketID
+             WHEN @Action IN (N'UPLOAD_ATTACHMENT', N'DELETE_ATTACHMENT') THEN NULL
+             ELSE @ticketID END;
+
+         IF @slaTicketID IS NOT NULL
+         BEGIN
+             DECLARE @slaRecalculateTarget BIT = CASE WHEN @Action = N'UPDATE_PRIORITY' THEN 1 ELSE 0 END;
+             EXEC [Tickets].[TicketSLASync]
+                   @ticketID = @slaTicketID, @recalculateTarget = @slaRecalculateTarget
+                 , @performerUserID = @performerUserID, @entryData = @entryData, @hostName = @hostName;
+
+             DECLARE @slaParentTicketID BIGINT = (SELECT [parentTicketID_FK] FROM [Tickets].[Ticket] WHERE [ticketID] = @slaTicketID);
+             IF @slaParentTicketID IS NOT NULL
+                 EXEC [Tickets].[TicketSLASync]
+                       @ticketID = @slaParentTicketID
+                     , @performerUserID = @performerUserID, @entryData = @entryData, @hostName = @hostName;
          END
 
          IF @tc = 0 COMMIT TRAN;

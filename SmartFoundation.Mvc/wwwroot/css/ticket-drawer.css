@@ -523,3 +523,43 @@
     color: var(--td-muted);
     font-size: 0.72rem;
 }
+
+/* Attachment upload */
+.td-upload {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 12px;
+}
+
+.td-upload-button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 10px;
+    background: var(--td-brand);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+    .td-upload-button input {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+    }
+
+    .td-upload-button:focus-within {
+        outline: 2px solid var(--td-brand);
+        outline-offset: 2px;
+    }
+
+.td-upload.is-busy .td-upload-button {
+    opacity: 0.65;
+    cursor: wait;
+}
